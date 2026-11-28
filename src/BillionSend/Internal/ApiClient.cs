@@ -265,7 +265,12 @@ namespace BillionSend.Internal
 
             byte[]? body = null;
             string contentType = "application/json";
-            if (call.Body is not null && call.Multipart)
+            if (call.Body is byte[] raw && call.RawContentType is not null)
+            {
+                body = raw;
+                contentType = call.RawContentType;
+            }
+            else if (call.Body is not null && call.Multipart)
             {
                 (body, contentType) = Multipart.Encode(call.Body, _json);
             }

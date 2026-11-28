@@ -245,6 +245,24 @@ public sealed class ContractMockTests : MockTest
     }
 
     [Fact]
+    public async Task ImportsAMessageAsItsRawBytes()
+    {
+        using var client = Client();
+        var message = "From: ana@example.com\r\nTo: support@example.com\r\nSubject: Hello\r\n\r\nHi\r\n";
+        var answer = await client.Inboxes.Messages.ImportAsync(
+            Inbox,
+            System.Text.Encoding.ASCII.GetBytes(message),
+            new Dictionary<string, object?> { ["received_at"] = "2026-01-01T00:00:00Z", ["thread_key"] = "t-1", ["read"] = true });
+        var hit = Assert.Single(Mock.Hits);
+        Assert.Equal("message/rfc822", hit.Header("content-type"));
+        Assert.Equal(message, hit.Body);
+        Assert.Equal("2026-01-01T00:00:00Z", hit.Query["received_at"]);
+        Assert.Equal("t-1", hit.Query["thread_key"]);
+        Assert.Equal("true", hit.Query["read"]);
+        Assert.True(JsonNode.DeepEquals(hit.Response, answer));
+    }
+
+    [Fact]
     public async Task ReadsAFileFromDiskForUpload()
     {
         var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.csv");

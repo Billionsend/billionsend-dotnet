@@ -15,7 +15,7 @@ public sealed class OperationShapeTests : MockTest
     public static TheoryData<string, bool> Keys()
     {
         var data = new TheoryData<string, bool>();
-        foreach (var operation in Spec.Operations.Where(o => !o.Multipart).OrderBy(o => o.Key, StringComparer.Ordinal))
+        foreach (var operation in Spec.Operations.Where(o => !o.Multipart && o.RawMediaType is null).OrderBy(o => o.Key, StringComparer.Ordinal))
         {
             data.Add(operation.Key, false);
             data.Add(operation.Key, true);
@@ -84,7 +84,7 @@ public sealed class OperationShapeTests : MockTest
     public static TheoryData<string> KeysWithErrors()
     {
         var data = new TheoryData<string>();
-        foreach (var operation in Spec.Operations.Where(o => !o.Multipart).OrderBy(o => o.Key, StringComparer.Ordinal))
+        foreach (var operation in Spec.Operations.Where(o => !o.Multipart && o.RawMediaType is null).OrderBy(o => o.Key, StringComparer.Ordinal))
         {
             data.Add(operation.Key);
         }
@@ -209,7 +209,10 @@ public sealed class OperationShapeTests : MockTest
     private static BuiltCall BuildCall(Operation operation, MethodInfo method)
     {
         var pathNames = Regex().Matches(operation.Path).Select(m => m.Groups[1].Value).ToList();
-        var pathValues = pathNames.Select((name, index) => name == "inbox_id" ? Inbox : $"00000000-0000-4000-8000-{index + 1:D12}").ToList();
+        var pathValues = pathNames.Select((name, index) =>
+            name == "inbox_id" ? Inbox
+            : operation.Parameters("path").Any(p => (string?)p["name"] == name && (string?)p["schema"]?["type"] == "integer") ? $"{index + 1}"
+            : $"00000000-0000-4000-8000-{index + 1:D12}").ToList();
         var body = operation.RequestSchema is null ? null : Spec.Example(operation.RequestSchema, full: true);
         var query = operation.Parameters("query").ToDictionary(p => (string)p["name"]!, p => Spec.Example(p["schema"], full: true));
 
@@ -257,6 +260,14 @@ public sealed class OperationShapeTests : MockTest
         Assert.Equal(
             ["POST /contacts/imports", "PUT /brand/logo", "PUT /domains/{id}/unsubscribe-page/logo"],
             Spec.Operations.Where(o => o.Multipart).Select(o => o.Key).OrderBy(key => key, StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void CoversEveryOperationButTheRawBodyOnesWhichHaveTheirOwnTests()
+    {
+        Assert.Equal(
+            ["POST /inboxes/{inbox_id}/messages/import"],
+            Spec.Operations.Where(o => o.RawMediaType is not null).Select(o => o.Key).OrderBy(key => key, StringComparer.Ordinal));
     }
 
     private static MethodInfo Find(BillionSendClient client, string operationId, out object target)

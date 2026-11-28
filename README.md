@@ -2,7 +2,7 @@
 
 The official .NET client for the [BillionSend](https://billionsend.com) email API: send email, run inboxes for people and agents, stream inbox events, verify webhooks, and manage domains, contacts and broadcasts.
 
-- Every API operation, one async method each, named after the BillionSend OpenAPI document. This version (0.4.0) covers all 193 operations of the published document; the snapshot it is built from is `openapi/api.openapi.json`.
+- Every API operation, one async method each, named after the BillionSend OpenAPI document. This version (0.4.0) covers all 243 operations of the published document; the snapshot it is built from is `openapi/api.openapi.json`.
 - Answers as `System.Text.Json` trees (`JsonNode`); failures as exceptions you can tell apart by type.
 - Safe sends: every send carries an `Idempotency-Key`, so retries after a timeout never send twice.
 - `IAsyncEnumerable` for every cursor list and for live inbox events, with automatic resume.

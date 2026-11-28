@@ -18,6 +18,9 @@ public sealed class CoverageTests : MockTest
         html = "<p>Hi</p>",
     };
 
+    private static readonly byte[] Eml = System.Text.Encoding.ASCII.GetBytes(
+        "From: ana@example.com\r\nTo: support@example.com\r\nSubject: Hello\r\n\r\nHi\r\n");
+
     private static readonly EventStreamOptions NoReconnect = new() { Reconnect = false };
 
     public static readonly IReadOnlyDictionary<string, Func<BillionSendClient, Task<object?>>> Calls =
@@ -202,6 +205,56 @@ public sealed class CoverageTests : MockTest
             ["GET /events/{id_or_name}"] = c => J(c.Events.GetAsync("order.paid")),
             ["PATCH /events/{id_or_name}"] = c => J(c.Events.UpdateAsync("order.paid", Body("PATCH /events/{id_or_name}"))),
             ["PATCH /inboxes/{inbox_id}/agent"] = c => J(c.Inboxes.Agent.UpdateAsync(Inbox, Body("PATCH /inboxes/{inbox_id}/agent"))),
+            ["POST /agent/billing/cancel"] = c => J(c.Agent.Billing.CancelAsync(Body("POST /agent/billing/cancel"))),
+            ["GET /agent/billing"] = c => J(c.Agent.Billing.GetAsync()),
+            ["POST /agent/billing/invoice"] = c => J(c.Agent.Billing.PayInvoiceAsync()),
+            ["POST /agent/billing/plan"] = c => J(c.Agent.Billing.SubscribeAsync(Body("POST /agent/billing/plan"))),
+            ["POST /automations/{id}/runs/{run_id}/retry"] = c => J(c.Automations.Runs.RetryAsync(Id, Id2)),
+            ["POST /automations/{id}/runs/retry-failed"] = c => J(c.Automations.Runs.RetryFailedAsync(Id, Body("POST /automations/{id}/runs/retry-failed"))),
+            ["PUT /billing/addons"] = c => J(c.Billing.Addons.SetAsync(Body("PUT /billing/addons"))),
+            ["GET /billing"] = c => J(c.Billing.GetAsync()),
+            ["GET /billing/invoices"] = c => J(c.Billing.Invoices.ListAsync(Q(("limit", 2)))),
+            ["PUT /billing/overage"] = c => J(c.Billing.Overage.SetAsync(Body("PUT /billing/overage"))),
+            ["POST /billing/plan"] = c => J(c.Billing.Plan.ChangeAsync(Body("POST /billing/plan"))),
+            ["GET /billing/plans"] = c => J(c.Billing.Plans.ListAsync()),
+            ["POST /billing/portal"] = c => J(c.Billing.Portal.CreateAsync()),
+            ["POST /billing/cancel"] = c => J(c.Billing.Subscription.CancelAsync()),
+            ["POST /billing/resume"] = c => J(c.Billing.Subscription.ResumeAsync()),
+            ["POST /broadcasts/{id}/pause"] = c => J(c.Broadcasts.PauseAsync(Id)),
+            ["POST /broadcasts/{id}/resume"] = c => J(c.Broadcasts.ResumeAsync(Id)),
+            ["POST /broadcasts/{id}/test"] = c => J(c.Broadcasts.TestAsync(Id)),
+            ["POST /broadcasts/{id}/unschedule"] = c => J(c.Broadcasts.UnscheduleAsync(Id)),
+            ["POST /contacts/unreachable/delete"] = c => J(c.Contacts.Unreachable.RemoveAsync()),
+            ["GET /domains/{id}/connect"] = c => J(c.Domains.ConnectAsync(Id)),
+            ["POST /domains/{id}/forge"] = c => J(c.Domains.Forge.EnableAsync(Id, Body("POST /domains/{id}/forge"))),
+            ["POST /events/inbox/{id}/replay"] = c => J(c.Events.Inbox.ReplayAsync(Id)),
+            ["POST /events/inbox/replay-dead"] = c => J(c.Events.Inbox.ReplayDeadAsync()),
+            ["POST /exports"] = c => J(c.Exports.CreateAsync(Body("POST /exports"))),
+            ["GET /exports/{id}"] = c => J(c.Exports.GetAsync(Id)),
+            ["PUT /inboxes/{inbox_id}/filters"] = c => J(c.Inboxes.Filters.SetAsync(Inbox, Body("PUT /inboxes/{inbox_id}/filters"))),
+            ["POST /inboxes/{inbox_id}/forward-addresses"] = c => J(c.Inboxes.ForwardAddresses.CreateAsync(Inbox, Body("POST /inboxes/{inbox_id}/forward-addresses"))),
+            ["DELETE /inboxes/{inbox_id}/forward-addresses/{address_id}"] = c => J(c.Inboxes.ForwardAddresses.DeleteAsync(Inbox, Id)),
+            ["GET /inboxes/{inbox_id}/forward-addresses"] = c => J(c.Inboxes.ForwardAddresses.ListAsync(Inbox)),
+            ["POST /inboxes/{inbox_id}/forward-addresses/{address_id}/confirmation"] = c => J(c.Inboxes.ForwardAddresses.SendConfirmationAsync(Inbox, Id)),
+            ["POST /inboxes/{inbox_id}/messages/import"] = c => J(c.Inboxes.Messages.ImportAsync(Inbox, Eml, Q(("received_at", "2026-01-01T00:00:00Z"), ("read", true)))),
+            ["PUT /inboxes/{inbox_id}/threads/{thread_id}/assignee"] = c => J(c.Inboxes.Threads.AssignAsync(Inbox, Id, Body("PUT /inboxes/{inbox_id}/threads/{thread_id}/assignee"))),
+            ["PUT /inboxes/{inbox_id}/webhook"] = c => J(c.Inboxes.Webhook.SetAsync(Inbox, Body("PUT /inboxes/{inbox_id}/webhook"))),
+            ["POST /notifications/addresses"] = c => J(c.Notifications.Addresses.AddAsync(Body("POST /notifications/addresses"))),
+            ["DELETE /notifications/addresses/{id}"] = c => J(c.Notifications.Addresses.RemoveAsync(Id)),
+            ["POST /notifications/addresses/{id}/send-again"] = c => J(c.Notifications.Addresses.SendAgainAsync(Id)),
+            ["GET /notifications"] = c => J(c.Notifications.GetAsync()),
+            ["PUT /notifications/preferences"] = c => J(c.Notifications.Preferences.SetAsync(Body("PUT /notifications/preferences"))),
+            ["GET /team"] = c => J(c.Team.GetAsync()),
+            ["PATCH /team"] = c => J(c.Team.UpdateAsync(Body("PATCH /team"))),
+            ["POST /team/invitations"] = c => J(c.Team.Invitations.CreateAsync(Body("POST /team/invitations"))),
+            ["GET /team/invitations"] = c => J(c.Team.Invitations.ListAsync()),
+            ["DELETE /team/invitations/{id}"] = c => J(c.Team.Invitations.RevokeAsync(Id)),
+            ["POST /team/invitations/{id}/send-again"] = c => J(c.Team.Invitations.SendAgainAsync(Id)),
+            ["GET /team/members"] = c => J(c.Team.Members.ListAsync()),
+            ["DELETE /team/members/{user_id}"] = c => J(c.Team.Members.RemoveAsync(Id)),
+            ["PATCH /team/members/{user_id}"] = c => J(c.Team.Members.UpdateAsync(Id, Body("PATCH /team/members/{user_id}"))),
+            ["POST /templates/{id}/versions/{version}/restore"] = c => J(c.Templates.Versions.RestoreAsync(Id, "3")),
+            ["POST /webhooks/{id}/test"] = c => J(c.Webhooks.TestAsync(Id)),
             ["GET /logs"] = c => J(c.Logs.ListAsync(Q(("limit", 5)))),
             ["GET /logs/{id}"] = c => J(c.Logs.GetAsync(Id)),
             ["GET /oauth/grants"] = c => J(c.OauthGrants.ListAsync()),
@@ -233,7 +286,7 @@ public sealed class CoverageTests : MockTest
     [Fact]
     public void HasExactlyOneCallPerOperationOfTheSnapshot()
     {
-        Assert.Equal(193, Spec.OperationKeys.Count);
+        Assert.Equal(243, Spec.OperationKeys.Count);
         Assert.Empty(Spec.OperationKeys.Except(Calls.Keys).Order());
         Assert.Empty(Calls.Keys.Except(Spec.OperationKeys).Order());
     }
@@ -301,7 +354,7 @@ public sealed class CoverageTests : MockTest
         Assert.Equal(Calls.Count, Mock.Hits.Count);
         Assert.Empty(Spec.OperationKeys.Except(reached).Order());
         Assert.Empty(reached.Except(Spec.OperationKeys).Order());
-        Assert.Equal(193, reached.Count);
+        Assert.Equal(243, reached.Count);
     }
 
     private static MethodInfo? FindMethod(BillionSendClient client, string operationId, string suffix)

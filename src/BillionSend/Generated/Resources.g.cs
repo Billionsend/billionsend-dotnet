@@ -28,6 +28,9 @@ namespace BillionSend
         /// <summary>The <c>automations</c> operations.</summary>
         public AutomationsResource Automations { get; private set; } = null!;
 
+        /// <summary>The <c>billing</c> operations.</summary>
+        public BillingResource Billing { get; private set; } = null!;
+
         /// <summary>The <c>brand</c> operations.</summary>
         public BrandResource Brand { get; private set; } = null!;
 
@@ -55,11 +58,17 @@ namespace BillionSend
         /// <summary>The <c>events</c> operations.</summary>
         public EventsResource Events { get; private set; } = null!;
 
+        /// <summary>The <c>exports</c> operations.</summary>
+        public ExportsResource Exports { get; private set; } = null!;
+
         /// <summary>The <c>inboxes</c> operations.</summary>
         public InboxesResource Inboxes { get; private set; } = null!;
 
         /// <summary>The <c>logs</c> operations.</summary>
         public LogsResource Logs { get; private set; } = null!;
+
+        /// <summary>The <c>notifications</c> operations.</summary>
+        public NotificationsResource Notifications { get; private set; } = null!;
 
         /// <summary>The <c>oauthGrants</c> operations.</summary>
         public OauthGrantsResource OauthGrants { get; private set; } = null!;
@@ -69,6 +78,9 @@ namespace BillionSend
 
         /// <summary>The <c>suppressions</c> operations.</summary>
         public SuppressionsResource Suppressions { get; private set; } = null!;
+
+        /// <summary>The <c>team</c> operations.</summary>
+        public TeamResource Team { get; private set; } = null!;
 
         /// <summary>The <c>templates</c> operations.</summary>
         public TemplatesResource Templates { get; private set; } = null!;
@@ -94,6 +106,7 @@ namespace BillionSend
             ApiKeys = new ApiKeysResource(api);
             Audiences = new AudiencesResource(api);
             Automations = new AutomationsResource(api);
+            Billing = new BillingResource(api);
             Brand = new BrandResource(api);
             BroadcastGroups = new BroadcastGroupsResource(api);
             Broadcasts = new BroadcastsResource(api);
@@ -103,11 +116,14 @@ namespace BillionSend
             Domains = new DomainsResource(api);
             Emails = new EmailsResource(api);
             Events = new EventsResource(api);
+            Exports = new ExportsResource(api);
             Inboxes = new InboxesResource(api);
             Logs = new LogsResource(api);
+            Notifications = new NotificationsResource(api);
             OauthGrants = new OauthGrantsResource(api);
             Segments = new SegmentsResource(api);
             Suppressions = new SuppressionsResource(api);
+            Team = new TeamResource(api);
             Templates = new TemplatesResource(api);
             Topics = new TopicsResource(api);
             Unsubscribes = new UnsubscribesResource(api);
@@ -128,7 +144,11 @@ namespace BillionSend.Resources
         internal AgentResource(ApiClient api)
         {
             _api = api;
+            Billing = new AgentBillingResource(api);
         }
+
+        /// <summary>The <c>agent.billing</c> operations.</summary>
+        public AgentBillingResource Billing { get; }
 
         /// <summary>
         /// Send the claim link again.
@@ -220,6 +240,152 @@ namespace BillionSend.Resources
             CancellationToken cancellationToken = default) =>
             _api.RequestAsync(
                 new ApiCall("GET", "/agent/status", ApiCall.NoPath),
+                options,
+                cancellationToken);
+    }
+
+    /// <summary>The <c>agent.billing</c> operations.</summary>
+    public sealed class AgentBillingResource
+    {
+        private readonly ApiClient _api;
+
+        internal AgentBillingResource(ApiClient api)
+        {
+            _api = api;
+        }
+
+        /// <summary>
+        /// End the plan when the paid period ends.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// BillionSend extension, for an unclaimed account. Ends the plan when the period already
+        /// paid for ends; nothing is refunded and nothing stops before then. `cancel: false` takes
+        /// it back.
+        /// </para>
+        /// <para>
+        /// <c>POST /agent/billing/cancel</c> (<c>agent.billing.cancel</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="body">The request body (<c>AgentPlanCancelRequest</c>): any object that
+        /// serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous object or your
+        /// own type), or <see langword="null"/> to send none.</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>AgentPlanCancel</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> CancelAsync(
+            object? body = null,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/agent/billing/cancel", ApiCall.NoPath)
+                {
+                    Body = body,
+                },
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Get the account's plan and what it owes.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// BillionSend extension, for an account an agent signed up for and nobody has claimed. The
+        /// plan it has, the plans it can buy and their prices, the invoice that is due (pay it with
+        /// `POST /agent/billing/invoice`; the plan is canceled 3 days after its due date if it is
+        /// still unpaid) and the latest payments. A claimed account answers 409 `already_claimed`:
+        /// it pays in the dashboard.
+        /// </para>
+        /// <para>
+        /// <c>GET /agent/billing</c> (<c>agent.billing.get</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>AgentBilling</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> GetAsync(
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("GET", "/agent/billing", ApiCall.NoPath),
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Pay the invoice that is due.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// BillionSend extension, for an unclaimed account. Pays the oldest open invoice of the
+        /// plan (`payment_due` in `GET /agent/billing`) for exactly what it still owes. An invoice
+        /// left unpaid 3 days past its due date cancels the plan. The payment is a machine payment
+        /// (https://mpp.dev): without a credential the answer is HTTP 402 with a `WWW-Authenticate:
+        /// Payment` challenge; pay it (a card through Stripe's Link wallet, or a stablecoin) and
+        /// repeat the request with the credential in the `Payment-Authorization` header (the
+        /// `Authorization` header stays your API key). A card payment needs a person to approve it
+        /// in the Link wallet; a stablecoin payment needs no one (Stripe opens it to US accounts,
+        /// outside New York, and by request elsewhere).
+        /// </para>
+        /// <para>
+        /// <c>POST /agent/billing/invoice</c> (<c>agent.billing.payInvoice</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer.</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> PayInvoiceAsync(
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/agent/billing/invoice", ApiCall.NoPath),
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Buy a plan.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// BillionSend extension, for an unclaimed account. Buys the plan at the price `GET
+        /// /agent/billing` lists; once it is applied the account takes the plan's limits and sends
+        /// from its shared-domain inbox, with no checkout page and no person (a stablecoin payment
+        /// needs no one at all). The plan is billed by invoice: each period's invoice is due 7 days
+        /// after it opens, and `POST /agent/billing/invoice` pays it. Overage is off, so sending
+        /// stops at the plan's included volume. The payment is a machine payment (https://mpp.dev):
+        /// without a credential the answer is HTTP 402 with a `WWW-Authenticate: Payment`
+        /// challenge; pay it (a card through Stripe's Link wallet, or a stablecoin) and repeat the
+        /// request with the credential in the `Payment-Authorization` header (the `Authorization`
+        /// header stays your API key). A card payment needs a person to approve it in the Link
+        /// wallet; a stablecoin payment needs no one (Stripe opens it to US accounts, outside New
+        /// York, and by request elsewhere).
+        /// </para>
+        /// <para>
+        /// <c>POST /agent/billing/plan</c> (<c>agent.billing.subscribe</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="body">The request body (<c>AgentPlanRequest</c>): any object that
+        /// serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous object or your
+        /// own type).</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer.</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> SubscribeAsync(
+            object body,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/agent/billing/plan", ApiCall.NoPath)
+                {
+                    Body = body,
+                },
                 options,
                 cancellationToken);
     }
@@ -1023,6 +1189,443 @@ namespace BillionSend.Resources
                 (page, ct) => ListAsync(id, page, options, ct),
                 query,
                 cancellationToken);
+
+        /// <summary>
+        /// Retry a run that failed on our side.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// BillionSend extension. Retries one run that failed with an internal error: it goes on
+        /// from where it stood and the steps it finished are not run again. A run that failed for
+        /// any other reason, or is not failed, answers 409.
+        /// </para>
+        /// <para>
+        /// <c>POST /automations/{id}/runs/{run_id}/retry</c> (<c>automations.runs.retry</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="id"><c>id</c>: Automation id</param>
+        /// <param name="runId"><c>run_id</c>: Run id</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>RetryAutomationRunResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> RetryAsync(
+            string id,
+            string runId,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/automations/{id}/runs/{run_id}/retry", new[] { id, runId }),
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Retry every run that failed on our side.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// BillionSend extension. Retries every run of the automation that failed with an internal
+        /// error within the last `days` (all of them without it), each from where it stood.
+        /// </para>
+        /// <para>
+        /// <c>POST /automations/{id}/runs/retry-failed</c> (<c>automations.runs.retryFailed</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="id"><c>id</c>: Automation id</param>
+        /// <param name="body">The request body (<c>RetryFailedAutomationRunsRequest</c>): any
+        /// object that serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous
+        /// object or your own type), or <see langword="null"/> to send none.</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>RetryFailedAutomationRunsResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> RetryFailedAsync(
+            string id,
+            object? body = null,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/automations/{id}/runs/retry-failed", new[] { id })
+                {
+                    Body = body,
+                },
+                options,
+                cancellationToken);
+    }
+
+    /// <summary>The <c>billing</c> operations.</summary>
+    public sealed class BillingResource
+    {
+        private readonly ApiClient _api;
+
+        internal BillingResource(ApiClient api)
+        {
+            _api = api;
+            Addons = new BillingAddonsResource(api);
+            Invoices = new BillingInvoicesResource(api);
+            Overage = new BillingOverageResource(api);
+            Plan = new BillingPlanResource(api);
+            Plans = new BillingPlansResource(api);
+            Portal = new BillingPortalResource(api);
+            Subscription = new BillingSubscriptionResource(api);
+        }
+
+        /// <summary>The <c>billing.addons</c> operations.</summary>
+        public BillingAddonsResource Addons { get; }
+
+        /// <summary>The <c>billing.invoices</c> operations.</summary>
+        public BillingInvoicesResource Invoices { get; }
+
+        /// <summary>The <c>billing.overage</c> operations.</summary>
+        public BillingOverageResource Overage { get; }
+
+        /// <summary>The <c>billing.plan</c> operations.</summary>
+        public BillingPlanResource Plan { get; }
+
+        /// <summary>The <c>billing.plans</c> operations.</summary>
+        public BillingPlansResource Plans { get; }
+
+        /// <summary>The <c>billing.portal</c> operations.</summary>
+        public BillingPortalResource Portal { get; }
+
+        /// <summary>The <c>billing.subscription</c> operations.</summary>
+        public BillingSubscriptionResource Subscription { get; }
+
+        /// <summary>
+        /// Get the plan and billing period.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// The team's plan, how it bills, the period it renews at, a scheduled move or
+        /// cancellation, and whether overage is on.
+        /// </para>
+        /// <para>
+        /// <c>GET /billing</c> (<c>billing.get</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>Billing</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> GetAsync(
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("GET", "/billing", ApiCall.NoPath),
+                options,
+                cancellationToken);
+    }
+
+    /// <summary>The <c>billing.addons</c> operations.</summary>
+    public sealed class BillingAddonsResource
+    {
+        private readonly ApiClient _api;
+
+        internal BillingAddonsResource(ApiClient api)
+        {
+            _api = api;
+        }
+
+        /// <summary>
+        /// Set the number of add-on packs.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Sets how many units of one add-on the subscription holds: packs of ten sending domains
+        /// (`domains`), packs of ten inboxes (`inboxes`), or single dedicated IPs (`dedicated_ips`,
+        /// Scale plan only, at most 10); 0 removes them. More is charged at once, prorated, and
+        /// applies when paid (`payment_required` hands back the invoice page when the bank
+        /// declines); fewer applies at once. Needs a live subscription and the owner or admin role;
+        /// buying waits out a hold, like moving up a plan.
+        /// </para>
+        /// <para>
+        /// <c>PUT /billing/addons</c> (<c>billing.addons.set</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="body">The request body (<c>SetAddonPacksRequest</c>): any object that
+        /// serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous object or your
+        /// own type).</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>SetAddonPacksResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> SetAsync(
+            object body,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("PUT", "/billing/addons", ApiCall.NoPath)
+                {
+                    Body = body,
+                },
+                options,
+                cancellationToken);
+    }
+
+    /// <summary>The <c>billing.invoices</c> operations.</summary>
+    public sealed class BillingInvoicesResource
+    {
+        private readonly ApiClient _api;
+
+        internal BillingInvoicesResource(ApiClient api)
+        {
+            _api = api;
+        }
+
+        /// <summary>
+        /// List invoices.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// The team's invoices, newest first, with the hosted page and the PDF of each. Needs the
+        /// owner or admin role.
+        /// </para>
+        /// <para>
+        /// <c>GET /billing/invoices</c> (<c>billing.invoices.list</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="query">Query parameters, or <see langword="null"/>: <c>limit</c>,
+        /// <c>after</c>.</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>ListInvoicesResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> ListAsync(
+            IReadOnlyDictionary<string, object?>? query = null,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("GET", "/billing/invoices", ApiCall.NoPath)
+                {
+                    Query = query,
+                },
+                options,
+                cancellationToken);
+    }
+
+    /// <summary>The <c>billing.overage</c> operations.</summary>
+    public sealed class BillingOverageResource
+    {
+        private readonly ApiClient _api;
+
+        internal BillingOverageResource(ApiClient api)
+        {
+            _api = api;
+        }
+
+        /// <summary>
+        /// Switch overage on or off.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Overage bills the emails sent past the plan's included volume instead of refusing them.
+        /// It needs a live monthly subscription. Needs the owner or admin role.
+        /// </para>
+        /// <para>
+        /// <c>PUT /billing/overage</c> (<c>billing.overage.set</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="body">The request body (<c>SetOverageRequest</c>): any object that
+        /// serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous object or your
+        /// own type).</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>OverageResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> SetAsync(
+            object body,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("PUT", "/billing/overage", ApiCall.NoPath)
+                {
+                    Body = body,
+                },
+                options,
+                cancellationToken);
+    }
+
+    /// <summary>The <c>billing.plan</c> operations.</summary>
+    public sealed class BillingPlanResource
+    {
+        private readonly ApiClient _api;
+
+        internal BillingPlanResource(ApiClient api)
+        {
+            _api = api;
+        }
+
+        /// <summary>
+        /// Change the plan.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Moves the team to another plan or billing interval. With no live subscription the answer
+        /// is a Checkout page to pay at (`checkout_required`); with one, a move up is charged at
+        /// once and applies when paid, and a move down applies when the paid period ends. Needs the
+        /// owner or admin role.
+        /// </para>
+        /// <para>
+        /// <c>POST /billing/plan</c> (<c>billing.plan.change</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="body">The request body (<c>PlanChangeRequest</c>): any object that
+        /// serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous object or your
+        /// own type).</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>PlanChangeResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> ChangeAsync(
+            object body,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/billing/plan", ApiCall.NoPath)
+                {
+                    Body = body,
+                },
+                options,
+                cancellationToken);
+    }
+
+    /// <summary>The <c>billing.plans</c> operations.</summary>
+    public sealed class BillingPlansResource
+    {
+        private readonly ApiClient _api;
+
+        internal BillingPlansResource(ApiClient api)
+        {
+            _api = api;
+        }
+
+        /// <summary>
+        /// List the plans.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// The plans a team can be on, cheapest first, with what each includes and costs.
+        /// </para>
+        /// <para>
+        /// <c>GET /billing/plans</c> (<c>billing.plans.list</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>ListPlansResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> ListAsync(
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("GET", "/billing/plans", ApiCall.NoPath),
+                options,
+                cancellationToken);
+    }
+
+    /// <summary>The <c>billing.portal</c> operations.</summary>
+    public sealed class BillingPortalResource
+    {
+        private readonly ApiClient _api;
+
+        internal BillingPortalResource(ApiClient api)
+        {
+            _api = api;
+        }
+
+        /// <summary>
+        /// Open the billing portal.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// A short-lived link to Stripe's customer portal, where the card and the billing details
+        /// change. Needs the owner or admin role.
+        /// </para>
+        /// <para>
+        /// <c>POST /billing/portal</c> (<c>billing.portal.create</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>PortalSessionResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> CreateAsync(
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/billing/portal", ApiCall.NoPath),
+                options,
+                cancellationToken);
+    }
+
+    /// <summary>The <c>billing.subscription</c> operations.</summary>
+    public sealed class BillingSubscriptionResource
+    {
+        private readonly ApiClient _api;
+
+        internal BillingSubscriptionResource(ApiClient api)
+        {
+            _api = api;
+        }
+
+        /// <summary>
+        /// Cancel at the end of the period.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Ends the subscription when its last paid period ends; the plan stays until then. Needs
+        /// the owner or admin role.
+        /// </para>
+        /// <para>
+        /// <c>POST /billing/cancel</c> (<c>billing.subscription.cancel</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>CancelSubscriptionResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> CancelAsync(
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/billing/cancel", ApiCall.NoPath),
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Take a cancellation back.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Takes a scheduled cancellation back: the subscription keeps renewing. Needs the owner or
+        /// admin role.
+        /// </para>
+        /// <para>
+        /// <c>POST /billing/resume</c> (<c>billing.subscription.resume</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>ResumeSubscriptionResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> ResumeAsync(
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/billing/resume", ApiCall.NoPath),
+                options,
+                cancellationToken);
     }
 
     /// <summary>The <c>brand</c> operations.</summary>
@@ -1658,6 +2261,34 @@ namespace BillionSend.Resources
                 cancellationToken);
 
         /// <summary>
+        /// Pause a sending broadcast.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// BillionSend extension. Stops a broadcast that is sending: rows not yet handed to SES
+        /// wait, and `POST /broadcasts/{id}/resume` goes on. A broadcast that is not sending
+        /// answers 400.
+        /// </para>
+        /// <para>
+        /// <c>POST /broadcasts/{id}/pause</c> (<c>broadcasts.pause</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="id"><c>id</c>.</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>PauseBroadcastResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> PauseAsync(
+            string id,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/broadcasts/{id}/pause", new[] { id }),
+                options,
+                cancellationToken);
+
+        /// <summary>
         /// List broadcast recipients.
         /// </summary>
         /// <remarks>
@@ -1725,6 +2356,34 @@ namespace BillionSend.Resources
                 cancellationToken);
 
         /// <summary>
+        /// Resume a paused broadcast.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// BillionSend extension. Goes on with a broadcast the team paused or the bounce check
+        /// stopped (which also lets go what a failed first-send review held). A pause BillionSend
+        /// set is lifted only by BillionSend.
+        /// </para>
+        /// <para>
+        /// <c>POST /broadcasts/{id}/resume</c> (<c>broadcasts.resume</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="id"><c>id</c>.</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>ResumeBroadcastResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> ResumeAsync(
+            string id,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/broadcasts/{id}/resume", new[] { id }),
+                options,
+                cancellationToken);
+
+        /// <summary>
         /// Send a broadcast.
         /// </summary>
         /// <remarks>
@@ -1751,6 +2410,63 @@ namespace BillionSend.Resources
                 {
                     Body = body,
                 },
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Send a test of a broadcast.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// BillionSend extension. Sends the broadcast's current content, rendered the way the
+        /// fan-out renders it (merge fields, preheader, the default unsubscribe footer), to the
+        /// person behind the key or token, with the subject marked as a test. A real email through
+        /// the plan's quota; a team may send ten tests an hour.
+        /// </para>
+        /// <para>
+        /// <c>POST /broadcasts/{id}/test</c> (<c>broadcasts.test</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="id"><c>id</c>.</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>TestBroadcastResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> TestAsync(
+            string id,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/broadcasts/{id}/test", new[] { id }),
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Withdraw a schedule.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// BillionSend extension. Turns a scheduled broadcast back into a draft to edit it, and
+        /// deletes the job that was waiting for its time. Only while its time has not come; a
+        /// broadcast of a group changes only through its group.
+        /// </para>
+        /// <para>
+        /// <c>POST /broadcasts/{id}/unschedule</c> (<c>broadcasts.unschedule</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="id"><c>id</c>.</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>UnscheduleBroadcastResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> UnscheduleAsync(
+            string id,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/broadcasts/{id}/unschedule", new[] { id }),
                 options,
                 cancellationToken);
 
@@ -1965,6 +2681,7 @@ namespace BillionSend.Resources
             Imports = new ContactsImportsResource(api);
             Segments = new ContactsSegmentsResource(api);
             Topics = new ContactsTopicsResource(api);
+            Unreachable = new ContactsUnreachableResource(api);
         }
 
         /// <summary>The <c>contacts.batch</c> operations.</summary>
@@ -1978,6 +2695,9 @@ namespace BillionSend.Resources
 
         /// <summary>The <c>contacts.topics</c> operations.</summary>
         public ContactsTopicsResource Topics { get; }
+
+        /// <summary>The <c>contacts.unreachable</c> operations.</summary>
+        public ContactsUnreachableResource Unreachable { get; }
 
         /// <summary>
         /// Create a contact.
@@ -2648,6 +3368,47 @@ namespace BillionSend.Resources
                 cancellationToken);
     }
 
+    /// <summary>The <c>contacts.unreachable</c> operations.</summary>
+    public sealed class ContactsUnreachableResource
+    {
+        private readonly ApiClient _api;
+
+        internal ContactsUnreachableResource(ApiClient api)
+        {
+            _api = api;
+        }
+
+        /// <summary>
+        /// Delete the contacts your mail never reaches.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Deletes every contact that is unsubscribed from the whole team or covered by a
+        /// suppression (a hard bounce, a complaint, a manual or invalid-address entry, or an entry
+        /// for its domain), as a background job in batches. The opt-outs and suppressions stay, so
+        /// importing the same addresses again is blocked the same; it makes room under the plan's
+        /// contact limit. A contact that opted out of one sending domain only still receives mail
+        /// from your other domains and is kept. `pending` says whether batches are left to finish
+        /// in the background.
+        /// </para>
+        /// <para>
+        /// <c>POST /contacts/unreachable/delete</c> (<c>contacts.unreachable.remove</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>ContactCleanupResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> RemoveAsync(
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/contacts/unreachable/delete", ApiCall.NoPath),
+                options,
+                cancellationToken);
+    }
+
     /// <summary>The <c>deliverability</c> operations.</summary>
     public sealed class DeliverabilityResource
     {
@@ -2693,14 +3454,50 @@ namespace BillionSend.Resources
         {
             _api = api;
             Claims = new DomainsClaimsResource(api);
+            Forge = new DomainsForgeResource(api);
             UnsubscribePage = new DomainsUnsubscribePageResource(api);
         }
 
         /// <summary>The <c>domains.claims</c> operations.</summary>
         public DomainsClaimsResource Claims { get; }
 
+        /// <summary>The <c>domains.forge</c> operations.</summary>
+        public DomainsForgeResource Forge { get; }
+
         /// <summary>The <c>domains.unsubscribePage</c> operations.</summary>
         public DomainsUnsubscribePageResource UnsubscribePage { get; }
+
+        /// <summary>
+        /// Set up the domain's DNS in one step.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// BillionSend extension: finds the DNS provider the domain's zone is on (Domain Connect)
+        /// and, when it applies BillionSend's records, returns the link to its confirmation page;
+        /// the provider writes the DKIM, MAIL FROM and, when the domain receives, MX records once
+        /// the person confirms there. When it can't (the provider offers no Domain Connect, hasn't
+        /// taken BillionSend's template, or can't be reached), supported is false and the records
+        /// of GET /domains/{id} are added by hand as before. Nothing is written by this call, and
+        /// DMARC is never part of it.
+        /// </para>
+        /// <para>
+        /// <c>GET /domains/{id}/connect</c> (<c>domains.connect</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="id"><c>id</c>.</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>DomainConnectResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> ConnectAsync(
+            string id,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("GET", "/domains/{id}/connect", new[] { id }),
+                options,
+                cancellationToken);
 
         /// <summary>
         /// Create a domain.
@@ -2866,10 +3663,17 @@ namespace BillionSend.Resources
         /// </summary>
         /// <remarks>
         /// <para>
+        /// The body is optional. `{ "scope": ["forge"] }` asks to check only the Forge records; no
+        /// domain has Forge enabled, so it answers 409 forge_not_enabled.
+        /// </para>
+        /// <para>
         /// <c>POST /domains/{id}/verify</c> (<c>domains.verify</c>)
         /// </para>
         /// </remarks>
         /// <param name="id"><c>id</c>.</param>
+        /// <param name="body">The request body (<c>VerifyDomainRequest</c>): any object that
+        /// serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous object or your
+        /// own type), or <see langword="null"/> to send none.</param>
         /// <param name="options">Per-call options, or <see langword="null"/>.</param>
         /// <param name="cancellationToken">Cancels the call and its retries.</param>
         /// <returns>The parsed JSON answer (<c>GetDomainResponse</c>).</returns>
@@ -2877,10 +3681,14 @@ namespace BillionSend.Resources
         /// the subclass tells which.</exception>
         public Task<JsonNode?> VerifyAsync(
             string id,
+            object? body = null,
             RequestOptions? options = null,
             CancellationToken cancellationToken = default) =>
             _api.RequestAsync(
-                new ApiCall("POST", "/domains/{id}/verify", new[] { id }),
+                new ApiCall("POST", "/domains/{id}/verify", new[] { id })
+                {
+                    Body = body,
+                },
                 options,
                 cancellationToken);
     }
@@ -2985,6 +3793,53 @@ namespace BillionSend.Resources
             CancellationToken cancellationToken = default) =>
             _api.RequestAsync(
                 new ApiCall("POST", "/domains/{id}/claim/verify", new[] { id }),
+                options,
+                cancellationToken);
+    }
+
+    /// <summary>The <c>domains.forge</c> operations.</summary>
+    public sealed class DomainsForgeResource
+    {
+        private readonly ApiClient _api;
+
+        internal DomainsForgeResource(ApiClient api)
+        {
+            _api = api;
+        }
+
+        /// <summary>
+        /// Enable Forge on a domain.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// The body `{ custom_return_path }` is optional. Forge would move a domain's sending and
+        /// receiving onto a separate mail infrastructure; BillionSend sends through SES and
+        /// receives on its own mail servers, so there is nothing to move a domain onto and this
+        /// always answers 422 forge_unavailable.
+        /// </para>
+        /// <para>
+        /// <c>POST /domains/{id}/forge</c> (<c>domains.forge.enable</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="id"><c>id</c>.</param>
+        /// <param name="body">The request body (<c>EnableForgeRequest</c>): any object that
+        /// serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous object or your
+        /// own type), or <see langword="null"/> to send none.</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>GetDomainResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> EnableAsync(
+            string id,
+            object? body = null,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/domains/{id}/forge", new[] { id })
+                {
+                    Body = body,
+                },
                 options,
                 cancellationToken);
     }
@@ -3822,10 +4677,10 @@ namespace BillionSend.Resources
         /// </para>
         /// </remarks>
         /// <param name="query">Query parameters, or <see langword="null"/>: <c>limit</c>,
-        /// <c>after</c>, <c>before</c>, <c>wait</c>, <c>since</c>, <c>inbox_id</c>, <c>to</c>,
-        /// <c>from</c>, <c>subject_contains</c>, <c>unread</c> (<c>true</c>, <c>false</c>),
-        /// <c>include_quarantined</c> (<c>true</c>, <c>false</c>), <c>quarantined</c> (<c>true</c>,
-        /// <c>false</c>).</param>
+        /// <c>after</c>, <c>before</c>, <c>wait</c>, <c>since</c>, <c>start_date</c>,
+        /// <c>end_date</c>, <c>inbox_id</c>, <c>to</c>, <c>from</c>, <c>subject_contains</c>,
+        /// <c>unread</c> (<c>true</c>, <c>false</c>), <c>include_quarantined</c> (<c>true</c>,
+        /// <c>false</c>), <c>quarantined</c> (<c>true</c>, <c>false</c>).</param>
         /// <param name="options">Per-call options, or <see langword="null"/>.</param>
         /// <param name="cancellationToken">Cancels the call and its retries.</param>
         /// <returns>The parsed JSON answer (<c>ListReceivedEmailsResponse</c>).</returns>
@@ -3852,10 +4707,10 @@ namespace BillionSend.Resources
         /// as its <see cref="BillionSendException"/>.
         /// </remarks>
         /// <param name="query">Query parameters, or <see langword="null"/>: <c>limit</c>,
-        /// <c>after</c>, <c>before</c>, <c>wait</c>, <c>since</c>, <c>inbox_id</c>, <c>to</c>,
-        /// <c>from</c>, <c>subject_contains</c>, <c>unread</c> (<c>true</c>, <c>false</c>),
-        /// <c>include_quarantined</c> (<c>true</c>, <c>false</c>), <c>quarantined</c> (<c>true</c>,
-        /// <c>false</c>).</param>
+        /// <c>after</c>, <c>before</c>, <c>wait</c>, <c>since</c>, <c>start_date</c>,
+        /// <c>end_date</c>, <c>inbox_id</c>, <c>to</c>, <c>from</c>, <c>subject_contains</c>,
+        /// <c>unread</c> (<c>true</c>, <c>false</c>), <c>include_quarantined</c> (<c>true</c>,
+        /// <c>false</c>), <c>quarantined</c> (<c>true</c>, <c>false</c>).</param>
         /// <param name="options">Options for each page request, or <see langword="null"/>.</param>
         /// <param name="cancellationToken">Stops the iteration.</param>
         /// <returns>The list's items, one at a time.</returns>
@@ -4056,7 +4911,11 @@ namespace BillionSend.Resources
         internal EventsResource(ApiClient api)
         {
             _api = api;
+            Inbox = new EventsInboxResource(api);
         }
+
+        /// <summary>The <c>events.inbox</c> operations.</summary>
+        public EventsInboxResource Inbox { get; }
 
         /// <summary>
         /// Create an event.
@@ -4275,6 +5134,142 @@ namespace BillionSend.Resources
                 cancellationToken);
     }
 
+    /// <summary>The <c>events.inbox</c> operations.</summary>
+    public sealed class EventsInboxResource
+    {
+        private readonly ApiClient _api;
+
+        internal EventsInboxResource(ApiClient api)
+        {
+            _api = api;
+        }
+
+        /// <summary>
+        /// Replay one event the matcher gave up on.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// BillionSend extension. Sends one dead or dropped event of the automation event inbox
+        /// back to the matcher, which starts or wakes the runs that listen for it. Any other event
+        /// answers 409.
+        /// </para>
+        /// <para>
+        /// <c>POST /events/inbox/{id}/replay</c> (<c>events.inbox.replay</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="id"><c>id</c>.</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>ReplayEventResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> ReplayAsync(
+            string id,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/events/inbox/{id}/replay", new[] { id }),
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Replay every dead event.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// BillionSend extension. Sends every dead event of the last 14 days (the inbox's window)
+        /// back to the matcher.
+        /// </para>
+        /// <para>
+        /// <c>POST /events/inbox/replay-dead</c> (<c>events.inbox.replayDead</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>ReplayDeadEventsResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> ReplayDeadAsync(
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/events/inbox/replay-dead", ApiCall.NoPath),
+                options,
+                cancellationToken);
+    }
+
+    /// <summary>The <c>exports</c> operations.</summary>
+    public sealed class ExportsResource
+    {
+        private readonly ApiClient _api;
+
+        internal ExportsResource(ApiClient api)
+        {
+            _api = api;
+        }
+
+        /// <summary>
+        /// Create an export.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Asks for one of the dashboard's CSV exports (contacts, opt-outs, suppressions, emails,
+        /// logs, domains, API keys, automations, broadcast recipients, the audit log). The answer
+        /// carries the link that downloads it for an hour; the file is read from the live data when
+        /// the link is opened. Which resources a key may export follows the dashboard's roles. A
+        /// team may have 20 exports open at once.
+        /// </para>
+        /// <para>
+        /// <c>POST /exports</c> (<c>exports.create</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="body">The request body (<c>CreateExportRequest</c>): any object that
+        /// serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous object or your
+        /// own type).</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>Export</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> CreateAsync(
+            object body,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/exports", ApiCall.NoPath)
+                {
+                    Body = body,
+                },
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Get an export.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// The export's state and, while it is ready, the link that downloads it.
+        /// </para>
+        /// <para>
+        /// <c>GET /exports/{id}</c> (<c>exports.get</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="id"><c>id</c>.</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>Export</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> GetAsync(
+            string id,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("GET", "/exports/{id}", new[] { id }),
+                options,
+                cancellationToken);
+    }
+
     /// <summary>The <c>inboxes</c> operations.</summary>
     public sealed class InboxesResource
     {
@@ -4287,10 +5282,14 @@ namespace BillionSend.Resources
             Codes = new InboxesCodesResource(api);
             Drafts = new InboxesDraftsResource(api);
             Events = new InboxesEventsResource(api);
+            Filters = new InboxesFiltersResource(api);
+            ForwardAddresses = new InboxesForwardAddressesResource(api);
             Labels = new InboxesLabelsResource(api);
+            Messages = new InboxesMessagesResource(api);
             Quarantine = new InboxesQuarantineResource(api);
             Safety = new InboxesSafetyResource(api);
             Threads = new InboxesThreadsResource(api);
+            Webhook = new InboxesWebhookResource(api);
         }
 
         /// <summary>The <c>inboxes.agent</c> operations.</summary>
@@ -4305,8 +5304,17 @@ namespace BillionSend.Resources
         /// <summary>The <c>inboxes.events</c> operations.</summary>
         public InboxesEventsResource Events { get; }
 
+        /// <summary>The <c>inboxes.filters</c> operations.</summary>
+        public InboxesFiltersResource Filters { get; }
+
+        /// <summary>The <c>inboxes.forwardAddresses</c> operations.</summary>
+        public InboxesForwardAddressesResource ForwardAddresses { get; }
+
         /// <summary>The <c>inboxes.labels</c> operations.</summary>
         public InboxesLabelsResource Labels { get; }
+
+        /// <summary>The <c>inboxes.messages</c> operations.</summary>
+        public InboxesMessagesResource Messages { get; }
 
         /// <summary>The <c>inboxes.quarantine</c> operations.</summary>
         public InboxesQuarantineResource Quarantine { get; }
@@ -4316,6 +5324,9 @@ namespace BillionSend.Resources
 
         /// <summary>The <c>inboxes.threads</c> operations.</summary>
         public InboxesThreadsResource Threads { get; }
+
+        /// <summary>The <c>inboxes.webhook</c> operations.</summary>
+        public InboxesWebhookResource Webhook { get; }
 
         /// <summary>
         /// Create an inbox.
@@ -4512,9 +5523,11 @@ namespace BillionSend.Resources
         /// </summary>
         /// <remarks>
         /// <para>
-        /// Its name or from_name; BillionSend extension: expires_in, a new lifetime counted from
-        /// now. On a shared-domain inbox a new from_name is reviewed first (503 while that review
-        /// is unavailable). Returns the full inbox.
+        /// Its name or from_name; BillionSend extensions: expires_in, a new lifetime counted from
+        /// now, signature, added to everything the inbox sends, and deactivate_at, which stops the
+        /// inbox taking and sending mail without deleting it. On a shared-domain inbox a new
+        /// from_name is reviewed first (503 while that review is unavailable). Returns the full
+        /// inbox.
         /// </para>
         /// <para>
         /// <c>PATCH /inboxes/{inbox_id}</c> (<c>inboxes.update</c>)
@@ -4560,9 +5573,16 @@ namespace BillionSend.Resources
         /// <remarks>
         /// <para>
         /// The instructions, tone and allowed actions saved for this inbox's agent; empty until a
-        /// first update. BillionSend stores these settings and runs no agent of its own: your own
-        /// agent reads them (an inbox-scoped key can read its inbox's) and acts on the inbox
-        /// through the API or MCP.
+        /// first update. With actions switched on, the inbox's built-in agent reads each message
+        /// delivered into it (not spam, not held, not marked suspicious) and, under these
+        /// instructions and tone, does only those actions: draft a reply or a forward, put existing
+        /// labels on the thread, give it to a team member, or file it under spam, archive or trash.
+        /// It never sends: a draft waits for a person or your own agent, which can also read these
+        /// settings (an inbox-scoped key can read its inbox's). A forward draft goes only to team
+        /// members, owner addresses or addresses written in the instructions. Turns are capped per
+        /// inbox and per team each UTC day by plan; past a cap the message stays as it arrived.
+        /// Every action is in the inbox activity as the agent, and a webhook it causes carries
+        /// `source: agent`.
         /// </para>
         /// <para>
         /// <c>GET /inboxes/{inbox_id}/agent</c> (<c>inboxes.agent.get</c>)
@@ -4591,10 +5611,16 @@ namespace BillionSend.Resources
         /// <para>
         /// Saves the instructions, tone and allowed actions of this inbox's agent. Send at least
         /// one field; a field left out keeps its value, `null` clears instructions or tone, and
-        /// `actions` replaces the list. BillionSend stores these settings and runs no agent of its
-        /// own: your own agent reads them (an inbox-scoped key can read its inbox's) and acts on
-        /// the inbox through the API or MCP. Needs a developer role; an inbox-scoped key cannot
-        /// change them.
+        /// `actions` replaces the list. With actions switched on, the inbox's built-in agent reads
+        /// each message delivered into it (not spam, not held, not marked suspicious) and, under
+        /// these instructions and tone, does only those actions: draft a reply or a forward, put
+        /// existing labels on the thread, give it to a team member, or file it under spam, archive
+        /// or trash. It never sends: a draft waits for a person or your own agent, which can also
+        /// read these settings (an inbox-scoped key can read its inbox's). A forward draft goes
+        /// only to team members, owner addresses or addresses written in the instructions. Turns
+        /// are capped per inbox and per team each UTC day by plan; past a cap the message stays as
+        /// it arrived. Every action is in the inbox activity as the agent, and a webhook it causes
+        /// carries `source: agent`. Needs a developer role; an inbox-scoped key cannot change them.
         /// </para>
         /// <para>
         /// <c>PATCH /inboxes/{inbox_id}/agent</c> (<c>inboxes.agent.update</c>)
@@ -5068,6 +6094,201 @@ namespace BillionSend.Resources
                 cancellationToken);
     }
 
+    /// <summary>The <c>inboxes.filters</c> operations.</summary>
+    public sealed class InboxesFiltersResource
+    {
+        private readonly ApiClient _api;
+
+        internal InboxesFiltersResource(ApiClient api)
+        {
+            _api = api;
+        }
+
+        /// <summary>
+        /// Set an inbox's receiving filters.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// BillionSend extension: the three filters of what the inbox receives, each one of the
+        /// dashboard's choices or null for none: reject mail at or above a spam score, strip
+        /// attachments over a size (MB), and how long the raw message is kept (days). Replaces all
+        /// three. Needs the owner, admin or developer role.
+        /// </para>
+        /// <para>
+        /// <c>PUT /inboxes/{inbox_id}/filters</c> (<c>inboxes.filters.set</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="inboxId"><c>inbox_id</c>: The inbox ID or its email address, such as
+        /// support@example.com</param>
+        /// <param name="body">The request body (<c>ReceivingFilters</c>): any object that
+        /// serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous object or your
+        /// own type).</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>InboxFiltersResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> SetAsync(
+            string inboxId,
+            object body,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("PUT", "/inboxes/{inbox_id}/filters", new[] { inboxId })
+                {
+                    Body = body,
+                },
+                options,
+                cancellationToken);
+    }
+
+    /// <summary>The <c>inboxes.forwardAddresses</c> operations.</summary>
+    public sealed class InboxesForwardAddressesResource
+    {
+        private readonly ApiClient _api;
+
+        internal InboxesForwardAddressesResource(ApiClient api)
+        {
+            _api = api;
+        }
+
+        /// <summary>
+        /// Add a forward address.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// BillionSend extension: adds an address outside the team and emails it a confirmation
+        /// link. Nothing is forwarded to it, and forward_to cannot name it, until its person
+        /// follows the link; following it adds the address to forward_to. An inbox holds up to 5; a
+        /// team adds up to 20 an hour. Every copy forwarded counts as a sent email in the team's
+        /// quota. Needs the owner, admin or developer role, or a full access team key.
+        /// </para>
+        /// <para>
+        /// <c>POST /inboxes/{inbox_id}/forward-addresses</c>
+        /// (<c>inboxes.forwardAddresses.create</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="inboxId"><c>inbox_id</c>: The inbox ID or its email address, such as
+        /// support@example.com</param>
+        /// <param name="body">The request body (<c>CreateInboxForwardAddressRequest</c>): any
+        /// object that serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous
+        /// object or your own type).</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>InboxForwardAddress</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> CreateAsync(
+            string inboxId,
+            object body,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/inboxes/{inbox_id}/forward-addresses", new[] { inboxId })
+                {
+                    Body = body,
+                },
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Remove a forward address.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// BillionSend extension: also takes it out of the inbox's forward_to, so nothing is
+        /// forwarded to it again. Needs the owner, admin or developer role, or a full access team
+        /// key.
+        /// </para>
+        /// <para>
+        /// <c>DELETE /inboxes/{inbox_id}/forward-addresses/{address_id}</c>
+        /// (<c>inboxes.forwardAddresses.delete</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="inboxId"><c>inbox_id</c>: The inbox ID or its email address, such as
+        /// support@example.com</param>
+        /// <param name="addressId"><c>address_id</c>: The forward address ID</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>RemoveInboxForwardAddressResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> DeleteAsync(
+            string inboxId,
+            string addressId,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall(
+                    "DELETE",
+                    "/inboxes/{inbox_id}/forward-addresses/{address_id}",
+                    new[] { inboxId, addressId }),
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// List forward addresses.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// BillionSend extension: the addresses outside the team the inbox may forward to,
+        /// confirmed or waiting for their person's confirmation.
+        /// </para>
+        /// <para>
+        /// <c>GET /inboxes/{inbox_id}/forward-addresses</c> (<c>inboxes.forwardAddresses.list</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="inboxId"><c>inbox_id</c>: The inbox ID or its email address, such as
+        /// support@example.com</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>ListInboxForwardAddressesResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> ListAsync(
+            string inboxId,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("GET", "/inboxes/{inbox_id}/forward-addresses", new[] { inboxId }),
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Send the confirmation email again.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// BillionSend extension: mails the link again to an address still waiting, at most 5 times
+        /// in all and 2 minutes apart.
+        /// </para>
+        /// <para>
+        /// <c>POST /inboxes/{inbox_id}/forward-addresses/{address_id}/confirmation</c>
+        /// (<c>inboxes.forwardAddresses.sendConfirmation</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="inboxId"><c>inbox_id</c>: The inbox ID or its email address, such as
+        /// support@example.com</param>
+        /// <param name="addressId"><c>address_id</c>: The forward address ID</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>InboxForwardAddress</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> SendConfirmationAsync(
+            string inboxId,
+            string addressId,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall(
+                    "POST",
+                    "/inboxes/{inbox_id}/forward-addresses/{address_id}/confirmation",
+                    new[] { inboxId, addressId }),
+                options,
+                cancellationToken);
+    }
+
     /// <summary>The <c>inboxes.labels</c> operations.</summary>
     public sealed class InboxesLabelsResource
     {
@@ -5204,6 +6425,63 @@ namespace BillionSend.Resources
                     new[] { inboxId, labelId })
                 {
                     Body = body,
+                },
+                options,
+                cancellationToken);
+    }
+
+    /// <summary>The <c>inboxes.messages</c> operations.</summary>
+    public sealed class InboxesMessagesResource
+    {
+        private readonly ApiClient _api;
+
+        internal InboxesMessagesResource(ApiClient api)
+        {
+            _api = api;
+        }
+
+        /// <summary>
+        /// Import a message.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Writes one historic message, sent as the request body in RFC 5322 form (`Content-Type:
+        /// message/rfc822`, at most 25 MiB), into the inbox: for moving a mailbox over from another
+        /// provider. It is not receiving: the message spends no receiving allowance, is not
+        /// screened, judged or forwarded, and announces nothing (no `email.received`, no `inbox.*`
+        /// event, nothing on the stream), but it is searchable, threaded and readable over the
+        /// thread routes and IMAP like any other message. The plan's message size and storage cap
+        /// still apply, and a message older than the team's received-mail retention window is
+        /// refused, since the next retention pass would remove it. Sending the same bytes to the
+        /// same inbox again changes nothing and answers `duplicate`.
+        /// </para>
+        /// <para>
+        /// <c>POST /inboxes/{inbox_id}/messages/import</c> (<c>inboxes.messages.import</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="inboxId"><c>inbox_id</c>: The inbox ID or its email address, such as
+        /// support@example.com</param>
+        /// <param name="body">The bytes of the request, sent as <c>message/rfc822</c> (for an
+        /// email, the whole message with its headers).</param>
+        /// <param name="query">Query parameters: <c>received_at</c> (required), <c>thread_key</c>,
+        /// <c>read</c> (<c>true</c>, <c>false</c>).</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer.</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> ImportAsync(
+            string inboxId,
+            byte[] body,
+            IReadOnlyDictionary<string, object?> query,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/inboxes/{inbox_id}/messages/import", new[] { inboxId })
+                {
+                    Body = body,
+                    RawContentType = "message/rfc822",
+                    Query = query,
                 },
                 options,
                 cancellationToken);
@@ -5418,6 +6696,48 @@ namespace BillionSend.Resources
 
         /// <summary>The <c>inboxes.threads.labels</c> operations.</summary>
         public InboxesThreadsLabelsResource Labels { get; }
+
+        /// <summary>
+        /// Assign a thread.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// BillionSend extension: gives the thread to a member of the team (`user_id`, as `GET
+        /// /team/members` lists them), or to nobody with `user_id: null`. Any member's team key
+        /// may.
+        /// </para>
+        /// <para>
+        /// <c>PUT /inboxes/{inbox_id}/threads/{thread_id}/assignee</c>
+        /// (<c>inboxes.threads.assign</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="inboxId"><c>inbox_id</c>: The inbox ID or its email address, such as
+        /// support@example.com</param>
+        /// <param name="threadId"><c>thread_id</c>: The thread ID</param>
+        /// <param name="body">The request body (<c>AssignThreadRequest</c>): any object that
+        /// serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous object or your
+        /// own type).</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>AssignThreadResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> AssignAsync(
+            string inboxId,
+            string threadId,
+            object body,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall(
+                    "PUT",
+                    "/inboxes/{inbox_id}/threads/{thread_id}/assignee",
+                    new[] { inboxId, threadId })
+                {
+                    Body = body,
+                },
+                options,
+                cancellationToken);
 
         /// <summary>
         /// Delete a thread.
@@ -6016,6 +7336,54 @@ namespace BillionSend.Resources
                 cancellationToken);
     }
 
+    /// <summary>The <c>inboxes.webhook</c> operations.</summary>
+    public sealed class InboxesWebhookResource
+    {
+        private readonly ApiClient _api;
+
+        internal InboxesWebhookResource(ApiClient api)
+        {
+            _api = api;
+        }
+
+        /// <summary>
+        /// Choose the webhook that hears an inbox.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// BillionSend extension: makes one enabled webhook endpoint that takes received-mail
+        /// events the one that hears this inbox's new mail, or none with `endpoint_id: null`. An
+        /// endpoint that takes every inbox needs no entry and is left alone. Needs the owner, admin
+        /// or developer role.
+        /// </para>
+        /// <para>
+        /// <c>PUT /inboxes/{inbox_id}/webhook</c> (<c>inboxes.webhook.set</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="inboxId"><c>inbox_id</c>: The inbox ID or its email address, such as
+        /// support@example.com</param>
+        /// <param name="body">The request body (<c>SetInboxWebhookRequest</c>): any object that
+        /// serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous object or your
+        /// own type).</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>InboxWebhookResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> SetAsync(
+            string inboxId,
+            object body,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("PUT", "/inboxes/{inbox_id}/webhook", new[] { inboxId })
+                {
+                    Body = body,
+                },
+                options,
+                cancellationToken);
+    }
+
     /// <summary>The <c>logs</c> operations.</summary>
     public sealed class LogsResource
     {
@@ -6108,6 +7476,193 @@ namespace BillionSend.Resources
             Pagination.IterateAsync(
                 (page, ct) => ListAsync(page, options, ct),
                 query,
+                cancellationToken);
+    }
+
+    /// <summary>The <c>notifications</c> operations.</summary>
+    public sealed class NotificationsResource
+    {
+        private readonly ApiClient _api;
+
+        internal NotificationsResource(ApiClient api)
+        {
+            _api = api;
+            Addresses = new NotificationsAddressesResource(api);
+            Preferences = new NotificationsPreferencesResource(api);
+        }
+
+        /// <summary>The <c>notifications.addresses</c> operations.</summary>
+        public NotificationsAddressesResource Addresses { get; }
+
+        /// <summary>The <c>notifications.preferences</c> operations.</summary>
+        public NotificationsPreferencesResource Preferences { get; }
+
+        /// <summary>
+        /// Get notification settings.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Who hears the team's owner notices (billing, limits, deliverability): the switches of
+        /// the person behind the request, the owners, and the extra addresses an owner added.
+        /// </para>
+        /// <para>
+        /// <c>GET /notifications</c> (<c>notifications.get</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>NotificationSettings</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> GetAsync(
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("GET", "/notifications", ApiCall.NoPath),
+                options,
+                cancellationToken);
+    }
+
+    /// <summary>The <c>notifications.addresses</c> operations.</summary>
+    public sealed class NotificationsAddressesResource
+    {
+        private readonly ApiClient _api;
+
+        internal NotificationsAddressesResource(ApiClient api)
+        {
+            _api = api;
+        }
+
+        /// <summary>
+        /// Add an extra notification address.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Adds an address (up to five per team) to hear the owner notices besides the owners. It
+        /// gets a confirmation email and receives nothing until its holder opens the link in it.
+        /// Owners only.
+        /// </para>
+        /// <para>
+        /// <c>POST /notifications/addresses</c> (<c>notifications.addresses.add</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="body">The request body (<c>AddNotificationAddressRequest</c>): any object
+        /// that serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous object or
+        /// your own type).</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>AddNotificationAddressResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> AddAsync(
+            object body,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/notifications/addresses", ApiCall.NoPath)
+                {
+                    Body = body,
+                },
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Remove an extra notification address.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Stops sending the owner notices to an extra address. Owners only. Add one with `POST
+        /// /notifications/addresses`: the address must confirm itself through a link only its
+        /// holder receives.
+        /// </para>
+        /// <para>
+        /// <c>DELETE /notifications/addresses/{id}</c> (<c>notifications.addresses.remove</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="id"><c>id</c>.</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>RemoveNotificationAddressResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> RemoveAsync(
+            string id,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("DELETE", "/notifications/addresses/{id}", new[] { id }),
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Send an address's confirmation again.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Mails the confirmation link of an unconfirmed address again: a couple of minutes between
+        /// sends and five sends per address. Owners only.
+        /// </para>
+        /// <para>
+        /// <c>POST /notifications/addresses/{id}/send-again</c>
+        /// (<c>notifications.addresses.sendAgain</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="id"><c>id</c>.</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>SendNotificationAddressAgainResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> SendAgainAsync(
+            string id,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/notifications/addresses/{id}/send-again", new[] { id }),
+                options,
+                cancellationToken);
+    }
+
+    /// <summary>The <c>notifications.preferences</c> operations.</summary>
+    public sealed class NotificationsPreferencesResource
+    {
+        private readonly ApiClient _api;
+
+        internal NotificationsPreferencesResource(ApiClient api)
+        {
+            _api = api;
+        }
+
+        /// <summary>
+        /// Switch a notice on or off.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Sets one switch of the person behind the request (the key's maker, or the signed-in
+        /// person) for one channel. It applies to every team that person owns.
+        /// </para>
+        /// <para>
+        /// <c>PUT /notifications/preferences</c> (<c>notifications.preferences.set</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="body">The request body (<c>SetNotificationPreferenceRequest</c>): any
+        /// object that serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous
+        /// object or your own type).</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>SetNotificationPreferenceResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> SetAsync(
+            object body,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("PUT", "/notifications/preferences", ApiCall.NoPath)
+                {
+                    Body = body,
+                },
+                options,
                 cancellationToken);
     }
 
@@ -6656,6 +8211,306 @@ namespace BillionSend.Resources
                 cancellationToken);
     }
 
+    /// <summary>The <c>team</c> operations.</summary>
+    public sealed class TeamResource
+    {
+        private readonly ApiClient _api;
+
+        internal TeamResource(ApiClient api)
+        {
+            _api = api;
+            Invitations = new TeamInvitationsResource(api);
+            Members = new TeamMembersResource(api);
+        }
+
+        /// <summary>The <c>team.invitations</c> operations.</summary>
+        public TeamInvitationsResource Invitations { get; }
+
+        /// <summary>The <c>team.members</c> operations.</summary>
+        public TeamMembersResource Members { get; }
+
+        /// <summary>
+        /// Get the team's settings.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// The team's name, time zone and content retention window.
+        /// </para>
+        /// <para>
+        /// <c>GET /team</c> (<c>team.get</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>Team</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> GetAsync(
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("GET", "/team", ApiCall.NoPath),
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Change the team's settings.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Renames the team and sets its time zone and content retention window; send any subset.
+        /// `time_zone` is an IANA name or null; `data_retention_days` is one of `retention_options`
+        /// or null. Needs the owner or admin role.
+        /// </para>
+        /// <para>
+        /// <c>PATCH /team</c> (<c>team.update</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="body">The request body (<c>UpdateTeamRequest</c>): any object that
+        /// serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous object or your
+        /// own type).</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>Team</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> UpdateAsync(
+            object body,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("PATCH", "/team", ApiCall.NoPath)
+                {
+                    Body = body,
+                },
+                options,
+                cancellationToken);
+    }
+
+    /// <summary>The <c>team.invitations</c> operations.</summary>
+    public sealed class TeamInvitationsResource
+    {
+        private readonly ApiClient _api;
+
+        internal TeamInvitationsResource(ApiClient api)
+        {
+            _api = api;
+        }
+
+        /// <summary>
+        /// Invite someone to the team.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Records an invitation for the address, mails it from BillionSend (the same email the
+        /// dashboard sends) and answers with the link that accepts it, shown only here. The link
+        /// expires in 72 hours; a team may start a limited number of invitations a day and a
+        /// limited number of invitation emails an hour. Disposable addresses are refused. Needs the
+        /// owner or admin role.
+        /// </para>
+        /// <para>
+        /// <c>POST /team/invitations</c> (<c>team.invitations.create</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="body">The request body (<c>CreateTeamInvitationRequest</c>): any object
+        /// that serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous object or
+        /// your own type).</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>CreatedTeamInvitation</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> CreateAsync(
+            object body,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/team/invitations", ApiCall.NoPath)
+                {
+                    Body = body,
+                },
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// List pending invitations.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// The invitations nobody has accepted yet. The accept link is shown once, when the
+        /// invitation is created, never here. Needs the owner or admin role.
+        /// </para>
+        /// <para>
+        /// <c>GET /team/invitations</c> (<c>team.invitations.list</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>ListTeamInvitationsResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> ListAsync(
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("GET", "/team/invitations", ApiCall.NoPath),
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Revoke an invitation.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Deletes a pending invitation: its link stops working and the address can be invited
+        /// again. Needs the owner or admin role.
+        /// </para>
+        /// <para>
+        /// <c>DELETE /team/invitations/{id}</c> (<c>team.invitations.revoke</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="id"><c>id</c>.</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>RevokeTeamInvitationResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> RevokeAsync(
+            string id,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("DELETE", "/team/invitations/{id}", new[] { id }),
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Send an invitation again.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Mails the invitation again and renews its expiry to 72 hours. Throttled: a couple of
+        /// minutes between sends, five sends per invitation (past it, revoke and invite again), and
+        /// the team's hourly invitation email budget. Needs the owner or admin role.
+        /// </para>
+        /// <para>
+        /// <c>POST /team/invitations/{id}/send-again</c> (<c>team.invitations.sendAgain</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="id"><c>id</c>.</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>SendTeamInvitationAgainResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> SendAgainAsync(
+            string id,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/team/invitations/{id}/send-again", new[] { id }),
+                options,
+                cancellationToken);
+    }
+
+    /// <summary>The <c>team.members</c> operations.</summary>
+    public sealed class TeamMembersResource
+    {
+        private readonly ApiClient _api;
+
+        internal TeamMembersResource(ApiClient api)
+        {
+            _api = api;
+        }
+
+        /// <summary>
+        /// List team members.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// The people on the team with their roles, oldest member first.
+        /// </para>
+        /// <para>
+        /// <c>GET /team/members</c> (<c>team.members.list</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>ListTeamMembersResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> ListAsync(
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("GET", "/team/members", ApiCall.NoPath),
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Remove a member.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Takes the person off the team: their keys and grants here stop working, their assigned
+        /// threads are released and the invitations they sent that nobody accepted are revoked.
+        /// Only an owner removes an owner, and the team always keeps one. Needs the owner or admin
+        /// role.
+        /// </para>
+        /// <para>
+        /// <c>DELETE /team/members/{user_id}</c> (<c>team.members.remove</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="userId"><c>user_id</c>.</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>RemoveTeamMemberResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> RemoveAsync(
+            string userId,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("DELETE", "/team/members/{user_id}", new[] { userId }),
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Change a member's role.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Admins manage every role but owner; only owners touch the owner role. The team always
+        /// keeps an owner. Needs the owner or admin role.
+        /// </para>
+        /// <para>
+        /// <c>PATCH /team/members/{user_id}</c> (<c>team.members.update</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="userId"><c>user_id</c>.</param>
+        /// <param name="body">The request body (<c>UpdateTeamMemberRequest</c>): any object that
+        /// serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous object or your
+        /// own type).</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>UpdateTeamMemberResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> UpdateAsync(
+            string userId,
+            object body,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("PATCH", "/team/members/{user_id}", new[] { userId })
+                {
+                    Body = body,
+                },
+                options,
+                cancellationToken);
+    }
+
     /// <summary>The <c>templates</c> operations.</summary>
     public sealed class TemplatesResource
     {
@@ -6664,7 +8519,11 @@ namespace BillionSend.Resources
         internal TemplatesResource(ApiClient api)
         {
             _api = api;
+            Versions = new TemplatesVersionsResource(api);
         }
+
+        /// <summary>The <c>templates.versions</c> operations.</summary>
+        public TemplatesVersionsResource Versions { get; }
 
         /// <summary>
         /// Create a template.
@@ -6866,6 +8725,51 @@ namespace BillionSend.Resources
                 {
                     Body = body,
                 },
+                options,
+                cancellationToken);
+    }
+
+    /// <summary>The <c>templates.versions</c> operations.</summary>
+    public sealed class TemplatesVersionsResource
+    {
+        private readonly ApiClient _api;
+
+        internal TemplatesVersionsResource(ApiClient api)
+        {
+            _api = api;
+        }
+
+        /// <summary>
+        /// Restore a template's earlier version.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// BillionSend extension. Puts the template's content back to what one of its saved
+        /// versions held (name, sender, subject, body, variables). It becomes the template's draft
+        /// content: publish it with `POST /templates/{id}/publish` for sends to use it.
+        /// </para>
+        /// <para>
+        /// <c>POST /templates/{id}/versions/{version}/restore</c>
+        /// (<c>templates.versions.restore</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="id"><c>id</c>.</param>
+        /// <param name="version"><c>version</c>.</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>TemplateIdResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> RestoreAsync(
+            string id,
+            string version,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall(
+                    "POST",
+                    "/templates/{id}/versions/{version}/restore",
+                    new[] { id, version }),
                 options,
                 cancellationToken);
     }
@@ -7517,6 +9421,34 @@ namespace BillionSend.Resources
                 {
                     Body = body,
                 },
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Send a test event to a webhook.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// BillionSend extension. Posts a signed `email.sent` test event (`test: true`) to the
+        /// endpoint now and answers with its outcome; the delivery is recorded like any other. Only
+        /// ports 443 and 8443; ten test events a minute per team.
+        /// </para>
+        /// <para>
+        /// <c>POST /webhooks/{id}/test</c> (<c>webhooks.test</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="id"><c>id</c>.</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>TestWebhookResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> TestAsync(
+            string id,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/webhooks/{id}/test", new[] { id }),
                 options,
                 cancellationToken);
 

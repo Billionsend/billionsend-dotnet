@@ -471,7 +471,11 @@ public sealed class ContractMock : HttpMessageHandler
                 continue;
             }
 
-            foreach (var error in Spec.Validate(JsonValue.Create(value), parameter["schema"], $"path {name}"))
+            // A path segment is text: an integer parameter is read out of it.
+            JsonNode? instance = (string?)parameter["schema"]?["type"] == "integer" && long.TryParse(value, out var number)
+                ? JsonValue.Create(number)
+                : JsonValue.Create(value);
+            foreach (var error in Spec.Validate(instance, parameter["schema"], $"path {name}"))
             {
                 yield return error;
             }
@@ -541,10 +545,20 @@ public sealed class ContractMock : HttpMessageHandler
             yield break;
         }
 
-        var expectedType = operation.Multipart ? "multipart/form-data" : "application/json";
+        var expectedType = operation.RawMediaType ?? (operation.Multipart ? "multipart/form-data" : "application/json");
         if (!headers.TryGetValue("content-type", out var contentType) || !contentType.StartsWith(expectedType))
         {
             yield return $"body sent as {contentType}, expected {expectedType}";
+        }
+
+        if (operation.RawMediaType is not null)
+        {
+            if (body.Length == 0)
+            {
+                yield return "the raw body is empty";
+            }
+
+            yield break;
         }
 
         if (operation.Multipart)

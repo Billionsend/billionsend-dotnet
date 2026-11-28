@@ -32,6 +32,12 @@ public sealed record Operation(string Method, string Path, JsonObject Node)
 
     public bool Multipart => RequestBody?["content"]?["multipart/form-data"] is not null;
 
+    /// <summary>The media type of a body that is the bytes of one file, or <see langword="null"/>.</summary>
+    public string? RawMediaType =>
+        (RequestBody?["content"] as JsonObject)?
+            .Select(entry => entry.Key)
+            .FirstOrDefault(type => type is not ("application/json" or "multipart/form-data"));
+
     public JsonNode? RequestSchema =>
         RequestBody?["content"]?["application/json"]?["schema"] ?? RequestBody?["content"]?["multipart/form-data"]?["schema"];
 

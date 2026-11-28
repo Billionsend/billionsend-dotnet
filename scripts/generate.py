@@ -138,6 +138,7 @@ class Operation:
     body_required: bool = False
     body_schema: str | None = None
     multipart: bool = False
+    raw_type: str | None = None  # the media type of a body that is the bytes of one file
     response_schema: str | None = None
     idempotent: bool = False
     batch_validation: bool = False
@@ -243,8 +244,16 @@ class Spec:
         body = op.get("requestBody")
         if body:
             content = body.get("content", {})
-            if list(content) not in (["application/json"], ["multipart/form-data"]):
+            if len(content) != 1:
                 raise SystemExit(f"{method} {path}: unhandled request body {list(content)}")
+            media_type, media = next(iter(content.items()))
+            if media_type not in ("application/json", "multipart/form-data"):
+                schema = media.get("schema", {})
+                if schema.get("type") != "string" or schema.get("format") != "binary":
+                    raise SystemExit(f"{method} {path}: unhandled request body {list(content)}")
+                if not body.get("required"):
+                    raise SystemExit(f"{method} {path}: a raw body must be required")
+                o.raw_type = media_type
             o.body = True
             o.multipart = "multipart/form-data" in content
             o.body_required = bool(body.get("required"))
@@ -316,7 +325,9 @@ def query_doc(op: Operation) -> str:
 def signature(op: Operation, *, paginator: bool = False) -> list[str]:
     args = [f"string {p.cs}" for p in op.path_params]
     if op.body and not paginator:
-        if op.multipart:
+        if op.raw_type:
+            args.append("byte[] body")
+        elif op.multipart:
             args.append(
                 "IReadOnlyDictionary<string, object?> body"
                 if op.body_required
@@ -368,7 +379,13 @@ def method_docs(op: Operation, indent: str) -> list[str]:
     if op.body:
         schema = f" ({code(op.body_schema)})" if op.body_schema else ""
         optional = "" if op.body_required else ", or <see langword=\"null\"/> to send none"
-        if op.multipart:
+        if op.raw_type:
+            lines += doc_lines(
+                f'<param name="body">The bytes of the request, sent as {code(op.raw_type)} '
+                "(for an email, the whole message with its headers).</param>",
+                indent,
+            )
+        elif op.multipart:
             lines += doc_lines(
                 f'<param name="body">The form fields{schema} by name: a '
                 f'<see cref="FileUpload"/> becomes a file part, a string is sent as it is and '
@@ -417,6 +434,8 @@ def call_lines(op: Operation, indent: str) -> list[str]:
         init.append("Body = body")
         if op.multipart:
             init.append("Multipart = true")
+        if op.raw_type:
+            init.append(f'RawContentType = "{op.raw_type}"')
     if op.query_params:
         init.append("Query = query")
     if op.idempotent:
