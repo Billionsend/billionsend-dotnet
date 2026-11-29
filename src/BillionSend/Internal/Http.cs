@@ -46,6 +46,8 @@ namespace BillionSend.Internal
         public bool Auth { get; init; } = true;
 
         public BatchValidation? BatchValidation { get; init; }
+
+        public string? IfMatch { get; init; }
     }
 
     /// <summary>Path and query encoding.</summary>

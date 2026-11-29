@@ -255,6 +255,29 @@ public sealed class CoverageTests : MockTest
             ["PATCH /team/members/{user_id}"] = c => J(c.Team.Members.UpdateAsync(Id, Body("PATCH /team/members/{user_id}"))),
             ["POST /templates/{id}/versions/{version}/restore"] = c => J(c.Templates.Versions.RestoreAsync(Id, "3")),
             ["POST /webhooks/{id}/test"] = c => J(c.Webhooks.TestAsync(Id)),
+            ["POST /pods"] = c => J(c.Pods.CreateAsync(Body("POST /pods"))),
+            ["GET /pods"] = c => J(c.Pods.ListAsync(Q(("limit", 5), ("client_id", "customer-7")))),
+            ["GET /pods/{pod_id}"] = c => J(c.Pods.GetAsync(Id)),
+            ["PATCH /pods/{pod_id}"] = c => J(c.Pods.UpdateAsync(Id, Body("PATCH /pods/{pod_id}"))),
+            ["DELETE /pods/{pod_id}"] = c => J(c.Pods.DeleteAsync(Id)),
+            ["GET /pods/{pod_id}/usage"] = c => J(c.Pods.Usage.GetAsync(Id)),
+            ["GET /agent/wallet"] = c => J(c.Agent.Wallet.GetAsync()),
+            ["POST /agent/wallet/topup"] = c => J(c.Agent.Wallet.TopupAsync(Body("POST /agent/wallet/topup"))),
+            ["POST /templates/ai/draft"] = c => J(c.Templates.Ai.DraftAsync(Body("POST /templates/ai/draft"))),
+            ["POST /templates/ai/review"] = c => J(c.Templates.Ai.ReviewAsync(Body("POST /templates/ai/review"))),
+            ["GET /inboxes/{inbox_id}/identity"] = c => J(c.Inboxes.Identity.GetAsync(Id)),
+            ["PATCH /inboxes/{inbox_id}/identity"] = c => J(c.Inboxes.Identity.UpdateAsync(Id, Body("PATCH /inboxes/{inbox_id}/identity"))),
+            ["POST /inboxes/{inbox_id}/identity/authorize"] = c => J(c.Inboxes.Identity.AuthorizeAsync(Id, Body("POST /inboxes/{inbox_id}/identity/authorize"))),
+            ["GET /inboxes/{inbox_id}/calendar"] = c => J(c.Inboxes.Calendar.GetAsync(Id)),
+            ["PATCH /inboxes/{inbox_id}/calendar"] = c => J(c.Inboxes.Calendar.UpdateAsync(Id, Body("PATCH /inboxes/{inbox_id}/calendar"), new ConditionalRequestOptions { IfMatch = "\"v3\"" })),
+            ["GET /inboxes/{inbox_id}/calendar/events"] = c => J(c.Inboxes.Calendar.ListEventsAsync(Id, Q(("limit", 5), ("page_token", "next")))),
+            ["POST /inboxes/{inbox_id}/calendar/events"] = c => J(c.Inboxes.Calendar.CreateEventAsync(Id, Body("POST /inboxes/{inbox_id}/calendar/events"))),
+            ["GET /inboxes/{inbox_id}/calendar/agenda"] = c => J(c.Inboxes.Calendar.GetAgendaAsync(Id, Q(("after", "2026-12-01T00:00:00Z"), ("before", "2026-12-08T00:00:00Z")))),
+            ["GET /inboxes/{inbox_id}/calendar/events/{event_id}"] = c => J(c.Inboxes.Calendar.GetEventAsync(Id, Id2)),
+            ["PATCH /inboxes/{inbox_id}/calendar/events/{event_id}"] = c => J(c.Inboxes.Calendar.UpdateEventAsync(Id, Id2, Body("PATCH /inboxes/{inbox_id}/calendar/events/{event_id}"), new ConditionalRequestOptions { IfMatch = "\"v3\"" })),
+            ["DELETE /inboxes/{inbox_id}/calendar/events/{event_id}"] = c => J(c.Inboxes.Calendar.DeleteEventAsync(Id, Id2, Q(("send_invites", "true")), new ConditionalRequestOptions { IfMatch = "\"v3\"" })),
+            ["GET /inboxes/{inbox_id}/calendar/events/{event_id}/instances"] = c => J(c.Inboxes.Calendar.ListEventInstancesAsync(Id, Id2, Q(("limit", 10)))),
+            ["POST /inboxes/{inbox_id}/calendar/events/{event_id}/respond"] = c => J(c.Inboxes.Calendar.RespondToEventAsync(Id, Id2, Body("POST /inboxes/{inbox_id}/calendar/events/{event_id}/respond"), new ConditionalRequestOptions { IfMatch = "\"v3\"" })),
             ["GET /logs"] = c => J(c.Logs.ListAsync(Q(("limit", 5)))),
             ["GET /logs/{id}"] = c => J(c.Logs.GetAsync(Id)),
             ["GET /oauth/grants"] = c => J(c.OauthGrants.ListAsync()),
@@ -286,7 +309,7 @@ public sealed class CoverageTests : MockTest
     [Fact]
     public void HasExactlyOneCallPerOperationOfTheSnapshot()
     {
-        Assert.Equal(243, Spec.OperationKeys.Count);
+        Assert.Equal(266, Spec.OperationKeys.Count);
         Assert.Empty(Spec.OperationKeys.Except(Calls.Keys).Order());
         Assert.Empty(Calls.Keys.Except(Spec.OperationKeys).Order());
     }
@@ -308,7 +331,7 @@ public sealed class CoverageTests : MockTest
     {
         var client = Client();
         var lists = Spec.Operations.Where(op => op.Paginated).ToList();
-        Assert.Equal(36, lists.Count);
+        Assert.Equal(37, lists.Count);
         var missing = lists
             .Where(op => FindMethod(client, op.OperationId, "AllAsync") is not { } method ||
                 method.ReturnType != typeof(IAsyncEnumerable<JsonNode>))
@@ -354,7 +377,7 @@ public sealed class CoverageTests : MockTest
         Assert.Equal(Calls.Count, Mock.Hits.Count);
         Assert.Empty(Spec.OperationKeys.Except(reached).Order());
         Assert.Empty(reached.Except(Spec.OperationKeys).Order());
-        Assert.Equal(243, reached.Count);
+        Assert.Equal(266, reached.Count);
     }
 
     private static MethodInfo? FindMethod(BillionSendClient client, string operationId, string suffix)

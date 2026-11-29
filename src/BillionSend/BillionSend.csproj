@@ -13,14 +13,14 @@
     <AssemblyName>BillionSend</AssemblyName>
 
     <PackageId>BillionSend</PackageId>
-    <Version>0.5.0</Version>
+    <Version>0.6.0</Version>
     <Authors>BillionSend</Authors>
     <Company>BillionSend</Company>
     <Product>BillionSend</Product>
     <Copyright>Copyright (c) 2026 BillionSend</Copyright>
     <Description>The official .NET client for the BillionSend email API: send email, run inboxes for people and agents, stream inbox events, verify webhooks, and manage domains, contacts and broadcasts.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://billionsend.com/docs</PackageProjectUrl>
+    <PackageProjectUrl>https://billionsend.com/docs/sdks/dotnet</PackageProjectUrl>
     <RepositoryUrl>https://github.com/billionsend/billionsend-dotnet</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>

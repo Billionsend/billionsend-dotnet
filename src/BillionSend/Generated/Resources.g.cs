@@ -73,6 +73,9 @@ namespace BillionSend
         /// <summary>The <c>oauthGrants</c> operations.</summary>
         public OauthGrantsResource OauthGrants { get; private set; } = null!;
 
+        /// <summary>The <c>pods</c> operations.</summary>
+        public PodsResource Pods { get; private set; } = null!;
+
         /// <summary>The <c>segments</c> operations.</summary>
         public SegmentsResource Segments { get; private set; } = null!;
 
@@ -121,6 +124,7 @@ namespace BillionSend
             Logs = new LogsResource(api);
             Notifications = new NotificationsResource(api);
             OauthGrants = new OauthGrantsResource(api);
+            Pods = new PodsResource(api);
             Segments = new SegmentsResource(api);
             Suppressions = new SuppressionsResource(api);
             Team = new TeamResource(api);
@@ -145,10 +149,14 @@ namespace BillionSend.Resources
         {
             _api = api;
             Billing = new AgentBillingResource(api);
+            Wallet = new AgentWalletResource(api);
         }
 
         /// <summary>The <c>agent.billing</c> operations.</summary>
         public AgentBillingResource Billing { get; }
+
+        /// <summary>The <c>agent.wallet</c> operations.</summary>
+        public AgentWalletResource Wallet { get; }
 
         /// <summary>
         /// Send the claim link again.
@@ -322,13 +330,16 @@ namespace BillionSend.Resources
         /// <para>
         /// BillionSend extension, for an unclaimed account. Pays the oldest open invoice of the
         /// plan (`payment_due` in `GET /agent/billing`) for exactly what it still owes. An invoice
-        /// left unpaid 3 days past its due date cancels the plan. The payment is a machine payment
-        /// (https://mpp.dev): without a credential the answer is HTTP 402 with a `WWW-Authenticate:
-        /// Payment` challenge; pay it (a card through Stripe's Link wallet, or a stablecoin) and
-        /// repeat the request with the credential in the `Payment-Authorization` header (the
-        /// `Authorization` header stays your API key). A card payment needs a person to approve it
-        /// in the Link wallet; a stablecoin payment needs no one (Stripe opens it to US accounts,
-        /// outside New York, and by request elsewhere).
+        /// left unpaid 3 days past its due date cancels the plan. The payment is a machine payment:
+        /// without a credential the answer is HTTP 402 with two challenges for the same amount, a
+        /// `WWW-Authenticate: Payment` header (MPP, https://mpp.dev: a card through Stripe's Link
+        /// wallet, or a stablecoin) and a `PAYMENT-REQUIRED` header (x402, https://x402.org: USDC
+        /// on Base). Pay either and repeat the request with the credential: for MPP in the
+        /// `Payment-Authorization` header, for x402 in the `PAYMENT-SIGNATURE` header (the
+        /// `Authorization` header stays your API key); an x402 payment is answered with
+        /// `PAYMENT-RESPONSE`, the settlement. A card payment needs a person to approve it in the
+        /// Link wallet; a stablecoin payment needs no one (Stripe opens it to US accounts, outside
+        /// New York, and by request elsewhere).
         /// </para>
         /// <para>
         /// <c>POST /agent/billing/invoice</c> (<c>agent.billing.payInvoice</c>)
@@ -358,13 +369,16 @@ namespace BillionSend.Resources
         /// limits and sends from its shared-domain inbox, with no checkout page and no person (a
         /// stablecoin payment needs no one at all). The plan is billed by invoice: each period's
         /// invoice is due 7 days after it opens, and `POST /agent/billing/invoice` pays it. Overage
-        /// is off, so sending stops at the plan's included volume. The payment is a machine payment
-        /// (https://mpp.dev): without a credential the answer is HTTP 402 with a `WWW-Authenticate:
-        /// Payment` challenge; pay it (a card through Stripe's Link wallet, or a stablecoin) and
-        /// repeat the request with the credential in the `Payment-Authorization` header (the
-        /// `Authorization` header stays your API key). A card payment needs a person to approve it
-        /// in the Link wallet; a stablecoin payment needs no one (Stripe opens it to US accounts,
-        /// outside New York, and by request elsewhere).
+        /// is off, so sending stops at the plan's included volume. The payment is a machine
+        /// payment: without a credential the answer is HTTP 402 with two challenges for the same
+        /// amount, a `WWW-Authenticate: Payment` header (MPP, https://mpp.dev: a card through
+        /// Stripe's Link wallet, or a stablecoin) and a `PAYMENT-REQUIRED` header (x402,
+        /// https://x402.org: USDC on Base). Pay either and repeat the request with the credential:
+        /// for MPP in the `Payment-Authorization` header, for x402 in the `PAYMENT-SIGNATURE`
+        /// header (the `Authorization` header stays your API key); an x402 payment is answered with
+        /// `PAYMENT-RESPONSE`, the settlement. A card payment needs a person to approve it in the
+        /// Link wallet; a stablecoin payment needs no one (Stripe opens it to US accounts, outside
+        /// New York, and by request elsewhere).
         /// </para>
         /// <para>
         /// <c>POST /agent/billing/plan</c> (<c>agent.billing.subscribe</c>)
@@ -386,6 +400,88 @@ namespace BillionSend.Resources
                 new ApiCall("POST", "/agent/billing/plan", ApiCall.NoPath)
                 {
                     Body = body,
+                },
+                options,
+                cancellationToken);
+    }
+
+    /// <summary>The <c>agent.wallet</c> operations.</summary>
+    public sealed class AgentWalletResource
+    {
+        private readonly ApiClient _api;
+
+        internal AgentWalletResource(ApiClient api)
+        {
+            _api = api;
+        }
+
+        /// <summary>
+        /// Get the wallet's balance and what it pays for.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// BillionSend extension, for an account a wallet opened. The balance, what it pays for and
+        /// at what price, the Free allowance used first, the top-ups Stripe is still verifying and
+        /// the latest ledger rows.
+        /// </para>
+        /// <para>
+        /// <c>GET /agent/wallet</c> (<c>agent.wallet.get</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>AgentWallet</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> GetAsync(
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("GET", "/agent/wallet", ApiCall.NoPath),
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Put money on a wallet's balance.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// BillionSend extension, no API key needed: the wallet that pays is the account. Without a
+        /// payment the answer is HTTP 402 with an x402 challenge (`PAYMENT-REQUIRED`) for the
+        /// amount plus tax (Stripe Tax, from the address the request came from; 422
+        /// `tax_location_unknown` when it cannot be placed, and nothing is charged); pay it (USDC
+        /// on Base) and repeat the same request with the signed payment in the `PAYMENT-SIGNATURE`
+        /// header. The wallet's first top-up opens its account, an unclaimed one with no contact
+        /// and no claim link, and returns its key; a later top-up of the same wallet finds the same
+        /// account. The balance is credited the amount before tax, once Stripe has verified the
+        /// transaction; it pays for what the account uses past the Free allowance (see `prices`:
+        /// sends, received messages, inboxes and verified addresses), does not expire and is not
+        /// refunded; mail that bounced or was refused after it was sent is not given back.
+        /// </para>
+        /// <para>
+        /// Takes no API key: none is sent, even when the client has one.
+        /// </para>
+        /// <para>
+        /// <c>POST /agent/wallet/topup</c> (<c>agent.wallet.topup</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="body">The request body (<c>AgentWalletTopupRequest</c>): any object that
+        /// serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous object or your
+        /// own type).</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer.</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> TopupAsync(
+            object body,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/agent/wallet/topup", ApiCall.NoPath)
+                {
+                    Body = body,
+                    Auth = false,
                 },
                 options,
                 cancellationToken);
@@ -470,7 +566,7 @@ namespace BillionSend.Resources
         /// </para>
         /// </remarks>
         /// <param name="query">Query parameters, or <see langword="null"/>: <c>limit</c>,
-        /// <c>after</c>, <c>before</c>.</param>
+        /// <c>after</c>, <c>before</c>, <c>pod_id</c>.</param>
         /// <param name="options">Per-call options, or <see langword="null"/>.</param>
         /// <param name="cancellationToken">Cancels the call and its retries.</param>
         /// <returns>The parsed JSON answer (<c>ListApiKeysResponse</c>).</returns>
@@ -497,7 +593,7 @@ namespace BillionSend.Resources
         /// as its <see cref="BillionSendException"/>.
         /// </remarks>
         /// <param name="query">Query parameters, or <see langword="null"/>: <c>limit</c>,
-        /// <c>after</c>, <c>before</c>.</param>
+        /// <c>after</c>, <c>before</c>, <c>pod_id</c>.</param>
         /// <param name="options">Options for each page request, or <see langword="null"/>.</param>
         /// <param name="cancellationToken">Stops the iteration.</param>
         /// <returns>The list's items, one at a time.</returns>
@@ -3589,7 +3685,7 @@ namespace BillionSend.Resources
         /// </para>
         /// </remarks>
         /// <param name="query">Query parameters, or <see langword="null"/>: <c>limit</c>,
-        /// <c>after</c>, <c>before</c>.</param>
+        /// <c>after</c>, <c>before</c>, <c>pod_id</c>.</param>
         /// <param name="options">Per-call options, or <see langword="null"/>.</param>
         /// <param name="cancellationToken">Cancels the call and its retries.</param>
         /// <returns>The parsed JSON answer (<c>ListDomainsResponse</c>).</returns>
@@ -3616,7 +3712,7 @@ namespace BillionSend.Resources
         /// as its <see cref="BillionSendException"/>.
         /// </remarks>
         /// <param name="query">Query parameters, or <see langword="null"/>: <c>limit</c>,
-        /// <c>after</c>, <c>before</c>.</param>
+        /// <c>after</c>, <c>before</c>, <c>pod_id</c>.</param>
         /// <param name="options">Options for each page request, or <see langword="null"/>.</param>
         /// <param name="cancellationToken">Stops the iteration.</param>
         /// <returns>The list's items, one at a time.</returns>
@@ -5280,11 +5376,13 @@ namespace BillionSend.Resources
         {
             _api = api;
             Agent = new InboxesAgentResource(api);
+            Calendar = new InboxesCalendarResource(api);
             Codes = new InboxesCodesResource(api);
             Drafts = new InboxesDraftsResource(api);
             Events = new InboxesEventsResource(api);
             Filters = new InboxesFiltersResource(api);
             ForwardAddresses = new InboxesForwardAddressesResource(api);
+            Identity = new InboxesIdentityResource(api);
             Labels = new InboxesLabelsResource(api);
             Messages = new InboxesMessagesResource(api);
             Quarantine = new InboxesQuarantineResource(api);
@@ -5295,6 +5393,9 @@ namespace BillionSend.Resources
 
         /// <summary>The <c>inboxes.agent</c> operations.</summary>
         public InboxesAgentResource Agent { get; }
+
+        /// <summary>The <c>inboxes.calendar</c> operations.</summary>
+        public InboxesCalendarResource Calendar { get; }
 
         /// <summary>The <c>inboxes.codes</c> operations.</summary>
         public InboxesCodesResource Codes { get; }
@@ -5310,6 +5411,9 @@ namespace BillionSend.Resources
 
         /// <summary>The <c>inboxes.forwardAddresses</c> operations.</summary>
         public InboxesForwardAddressesResource ForwardAddresses { get; }
+
+        /// <summary>The <c>inboxes.identity</c> operations.</summary>
+        public InboxesIdentityResource Identity { get; }
 
         /// <summary>The <c>inboxes.labels</c> operations.</summary>
         public InboxesLabelsResource Labels { get; }
@@ -5435,7 +5539,8 @@ namespace BillionSend.Resources
         /// </para>
         /// </remarks>
         /// <param name="query">Query parameters, or <see langword="null"/>: <c>limit</c>,
-        /// <c>after</c>, <c>before</c>, <c>kind</c> (<c>agent</c>, <c>human</c>).</param>
+        /// <c>after</c>, <c>before</c>, <c>kind</c> (<c>agent</c>, <c>human</c>),
+        /// <c>pod_id</c>.</param>
         /// <param name="options">Per-call options, or <see langword="null"/>.</param>
         /// <param name="cancellationToken">Cancels the call and its retries.</param>
         /// <returns>The parsed JSON answer (<c>ListInboxesResponse</c>).</returns>
@@ -5462,7 +5567,8 @@ namespace BillionSend.Resources
         /// as its <see cref="BillionSendException"/>.
         /// </remarks>
         /// <param name="query">Query parameters, or <see langword="null"/>: <c>limit</c>,
-        /// <c>after</c>, <c>before</c>, <c>kind</c> (<c>agent</c>, <c>human</c>).</param>
+        /// <c>after</c>, <c>before</c>, <c>kind</c> (<c>agent</c>, <c>human</c>),
+        /// <c>pod_id</c>.</param>
         /// <param name="options">Options for each page request, or <see langword="null"/>.</param>
         /// <param name="cancellationToken">Stops the iteration.</param>
         /// <returns>The list's items, one at a time.</returns>
@@ -5525,10 +5631,10 @@ namespace BillionSend.Resources
         /// <remarks>
         /// <para>
         /// Its name or from_name; BillionSend extensions: expires_in, a new lifetime counted from
-        /// now, signature, added to everything the inbox sends, and deactivate_at, which stops the
-        /// inbox taking and sending mail without deleting it. On a shared-domain inbox a new
-        /// from_name is reviewed first (503 while that review is unavailable). Returns the full
-        /// inbox.
+        /// now, signature, added to everything the inbox sends, deactivate_at, which stops the
+        /// inbox taking and sending mail without deleting it, and semantic_search, which makes its
+        /// mail searchable by meaning. On a shared-domain inbox a new from_name is reviewed first
+        /// (503 while that review is unavailable). Returns the full inbox.
         /// </para>
         /// <para>
         /// <c>PATCH /inboxes/{inbox_id}</c> (<c>inboxes.update</c>)
@@ -5646,6 +5752,401 @@ namespace BillionSend.Resources
                 new ApiCall("PATCH", "/inboxes/{inbox_id}/agent", new[] { inboxId })
                 {
                     Body = body,
+                },
+                options,
+                cancellationToken);
+    }
+
+    /// <summary>The <c>inboxes.calendar</c> operations.</summary>
+    public sealed class InboxesCalendarResource
+    {
+        private readonly ApiClient _api;
+
+        internal InboxesCalendarResource(ApiClient api)
+        {
+            _api = api;
+        }
+
+        /// <summary>
+        /// Create an event.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// A one-off or all-day event, or a recurring one with `recurrence`. Times are wall clocks
+        /// in an IANA `timezone`; the response adds the UTC instants. The inbox is the organizer.
+        /// With `send_invites` each attendee is emailed a standard calendar invitation (an
+        /// `invite.ics` they can answer in Google Calendar, Outlook or Apple Calendar) as the
+        /// inbox's own mail, under its send rules; what became of each is on the attendee's
+        /// `invitation`. A retry with the same `client_id` and body returns the first event.
+        /// </para>
+        /// <para>
+        /// <c>POST /inboxes/{inbox_id}/calendar/events</c> (<c>inboxes.calendar.createEvent</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="inboxId"><c>inbox_id</c>: The inbox ID or its email address, such as
+        /// support@example.com</param>
+        /// <param name="body">The request body (<c>CreateCalendarEventRequest</c>): any object that
+        /// serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous object or your
+        /// own type).</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer.</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> CreateEventAsync(
+            string inboxId,
+            object body,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/inboxes/{inbox_id}/calendar/events", new[] { inboxId })
+                {
+                    Body = body,
+                },
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Delete an event, or cancel one date of a recurring event.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// An event's UUID deletes it (a series, with its edited dates). A date's id cancels that
+        /// date: it joins the series' `recurrence.exdates` and the series is returned. With
+        /// `send_invites=true` the attendees get a cancellation.
+        /// </para>
+        /// <para>
+        /// <c>DELETE /inboxes/{inbox_id}/calendar/events/{event_id}</c>
+        /// (<c>inboxes.calendar.deleteEvent</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="inboxId"><c>inbox_id</c>: The inbox ID or its email address, such as
+        /// support@example.com</param>
+        /// <param name="eventId"><c>event_id</c>: An event's UUID, or `&lt;series
+        /// UUID&gt;_&lt;slot&gt;` for one date of a recurring event</param>
+        /// <param name="query">Query parameters, or <see langword="null"/>:
+        /// <c>send_invites</c>.</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>DeleteCalendarEventResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> DeleteEventAsync(
+            string inboxId,
+            string eventId,
+            IReadOnlyDictionary<string, object?>? query = null,
+            ConditionalRequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall(
+                    "DELETE",
+                    "/inboxes/{inbox_id}/calendar/events/{event_id}",
+                    new[] { inboxId, eventId })
+                {
+                    Query = query,
+                    IfMatch = options?.IfMatch,
+                },
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Get an inbox's calendar.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Every inbox has exactly one calendar: it is there from the moment the inbox is, uses its
+        /// address as its identity and goes with it. Its one setting is `timezone`, the zone events
+        /// take when they name none (UTC to start).
+        /// </para>
+        /// <para>
+        /// <c>GET /inboxes/{inbox_id}/calendar</c> (<c>inboxes.calendar.get</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="inboxId"><c>inbox_id</c>: The inbox ID or its email address, such as
+        /// support@example.com</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>Calendar</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> GetAsync(
+            string inboxId,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("GET", "/inboxes/{inbox_id}/calendar", new[] { inboxId }),
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Get what is on the calendar in a time window.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Every date in the window in start order, recurring events expanded and cancelled dates
+        /// left out. The window is the next 90 days unless `after` and `before` say otherwise, at
+        /// most 366 days wide.
+        /// </para>
+        /// <para>
+        /// <c>GET /inboxes/{inbox_id}/calendar/agenda</c> (<c>inboxes.calendar.getAgenda</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="inboxId"><c>inbox_id</c>: The inbox ID or its email address, such as
+        /// support@example.com</param>
+        /// <param name="query">Query parameters, or <see langword="null"/>: <c>after</c>,
+        /// <c>before</c>, <c>limit</c>, <c>page_token</c>.</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>ListCalendarEventsResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> GetAgendaAsync(
+            string inboxId,
+            IReadOnlyDictionary<string, object?>? query = null,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("GET", "/inboxes/{inbox_id}/calendar/agenda", new[] { inboxId })
+                {
+                    Query = query,
+                },
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Get an event.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// By the event's UUID, or by `&lt;series UUID&gt;_&lt;slot&gt;` for one date of a
+        /// recurring event (the id the agenda gives it).
+        /// </para>
+        /// <para>
+        /// <c>GET /inboxes/{inbox_id}/calendar/events/{event_id}</c>
+        /// (<c>inboxes.calendar.getEvent</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="inboxId"><c>inbox_id</c>: The inbox ID or its email address, such as
+        /// support@example.com</param>
+        /// <param name="eventId"><c>event_id</c>: An event's UUID, or `&lt;series
+        /// UUID&gt;_&lt;slot&gt;` for one date of a recurring event</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>CalendarEvent</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> GetEventAsync(
+            string inboxId,
+            string eventId,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall(
+                    "GET",
+                    "/inboxes/{inbox_id}/calendar/events/{event_id}",
+                    new[] { inboxId, eventId }),
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// List the dates of a recurring event.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// The dates of one series in a window (the next 90 days by default, at most 366 days
+        /// wide), computed from its rule, with edited dates as they were edited and cancelled dates
+        /// left out.
+        /// </para>
+        /// <para>
+        /// <c>GET /inboxes/{inbox_id}/calendar/events/{event_id}/instances</c>
+        /// (<c>inboxes.calendar.listEventInstances</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="inboxId"><c>inbox_id</c>: The inbox ID or its email address, such as
+        /// support@example.com</param>
+        /// <param name="eventId"><c>event_id</c>: An event's UUID, or `&lt;series
+        /// UUID&gt;_&lt;slot&gt;` for one date of a recurring event</param>
+        /// <param name="query">Query parameters, or <see langword="null"/>: <c>after</c>,
+        /// <c>before</c>, <c>limit</c>.</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>ListCalendarEventsResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> ListEventInstancesAsync(
+            string inboxId,
+            string eventId,
+            IReadOnlyDictionary<string, object?>? query = null,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall(
+                    "GET",
+                    "/inboxes/{inbox_id}/calendar/events/{event_id}/instances",
+                    new[] { inboxId, eventId })
+                {
+                    Query = query,
+                },
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// List the events an inbox's calendar holds.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// What has been created: one item for each one-off event, each recurring event (the
+        /// series) and each date of a series that was edited or answered, the most recently changed
+        /// first. For "what is on the calendar", use the agenda.
+        /// </para>
+        /// <para>
+        /// <c>GET /inboxes/{inbox_id}/calendar/events</c> (<c>inboxes.calendar.listEvents</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="inboxId"><c>inbox_id</c>: The inbox ID or its email address, such as
+        /// support@example.com</param>
+        /// <param name="query">Query parameters, or <see langword="null"/>: <c>limit</c>,
+        /// <c>page_token</c>.</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>ListCalendarEventsResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> ListEventsAsync(
+            string inboxId,
+            IReadOnlyDictionary<string, object?>? query = null,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("GET", "/inboxes/{inbox_id}/calendar/events", new[] { inboxId })
+                {
+                    Query = query,
+                },
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Accept, decline or tentatively accept an invitation.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Answers an invitation the inbox received: its own entry among the attendees takes the
+        /// answer and, unless `send_reply` is false, the organizer is emailed the reply as the
+        /// inbox's own mail. Name a date's id to answer for one date of a recurring invitation. An
+        /// event the inbox organizes, or one with no invitation behind it, is a 409.
+        /// </para>
+        /// <para>
+        /// <c>POST /inboxes/{inbox_id}/calendar/events/{event_id}/respond</c>
+        /// (<c>inboxes.calendar.respondToEvent</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="inboxId"><c>inbox_id</c>: The inbox ID or its email address, such as
+        /// support@example.com</param>
+        /// <param name="eventId"><c>event_id</c>: An event's UUID, or `&lt;series
+        /// UUID&gt;_&lt;slot&gt;` for one date of a recurring event</param>
+        /// <param name="body">The request body (<c>RespondToCalendarEventRequest</c>): any object
+        /// that serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous object or
+        /// your own type).</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>CalendarEvent</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> RespondToEventAsync(
+            string inboxId,
+            string eventId,
+            object body,
+            ConditionalRequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall(
+                    "POST",
+                    "/inboxes/{inbox_id}/calendar/events/{event_id}/respond",
+                    new[] { inboxId, eventId })
+                {
+                    Body = body,
+                    IfMatch = options?.IfMatch,
+                },
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Update an inbox's calendar.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// <c>PATCH /inboxes/{inbox_id}/calendar</c> (<c>inboxes.calendar.update</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="inboxId"><c>inbox_id</c>: The inbox ID or its email address, such as
+        /// support@example.com</param>
+        /// <param name="body">The request body (<c>UpdateCalendarRequest</c>): any object that
+        /// serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous object or your
+        /// own type), or <see langword="null"/> to send none.</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>Calendar</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> UpdateAsync(
+            string inboxId,
+            object? body = null,
+            ConditionalRequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("PATCH", "/inboxes/{inbox_id}/calendar", new[] { inboxId })
+                {
+                    Body = body,
+                    IfMatch = options?.IfMatch,
+                },
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Update an event.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Only the fields sent change. Naming a date of a recurring event changes that date alone
+        /// (it gets a row of its own, `is_exception`); naming the series changes it for every date,
+        /// and a changed schedule starts the series over (its cancelled and edited dates are
+        /// dropped). An event that has started keeps its start; one that has ended keeps its times.
+        /// With `send_invites` the attendees get the update, and a person the update removed gets a
+        /// cancellation. A change to an invitation the inbox received edits the inbox's own copy
+        /// only: nothing is sent to the organizer, and the organizer's next update replaces what it
+        /// carries.
+        /// </para>
+        /// <para>
+        /// <c>PATCH /inboxes/{inbox_id}/calendar/events/{event_id}</c>
+        /// (<c>inboxes.calendar.updateEvent</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="inboxId"><c>inbox_id</c>: The inbox ID or its email address, such as
+        /// support@example.com</param>
+        /// <param name="eventId"><c>event_id</c>: An event's UUID, or `&lt;series
+        /// UUID&gt;_&lt;slot&gt;` for one date of a recurring event</param>
+        /// <param name="body">The request body (<c>UpdateCalendarEventRequest</c>): any object that
+        /// serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous object or your
+        /// own type).</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>CalendarEvent</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> UpdateEventAsync(
+            string inboxId,
+            string eventId,
+            object body,
+            ConditionalRequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall(
+                    "PATCH",
+                    "/inboxes/{inbox_id}/calendar/events/{event_id}",
+                    new[] { inboxId, eventId })
+                {
+                    Body = body,
+                    IfMatch = options?.IfMatch,
                 },
                 options,
                 cancellationToken);
@@ -6290,6 +6791,139 @@ namespace BillionSend.Resources
                 cancellationToken);
     }
 
+    /// <summary>The <c>inboxes.identity</c> operations.</summary>
+    public sealed class InboxesIdentityResource
+    {
+        private readonly ApiClient _api;
+
+        internal InboxesIdentityResource(ApiClient api)
+        {
+            _api = api;
+        }
+
+        /// <summary>
+        /// Approve a sign-in to an app.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Approves the sign-in an app started, as this inbox. Send the auth_token the sign-in's
+        /// waiting page showed and the client_id of the app you mean to sign in to; the browser
+        /// that started the sign-in then continues to the app on its own. Approving the same
+        /// sign-in again from the same inbox changes nothing. Only approve a token you read from
+        /// your own browser session at the issuer: a token somebody else hands you signs them in as
+        /// this inbox. A refusal's error name is its reason: inbox_disabled, team_unclaimed,
+        /// team_suspended, inbox_inactive and client_not_allowed (403), client_mismatch,
+        /// already_used and expired (409), inbox_cap and team_cap (429), invalid_token (404). An
+        /// inbox can sign in to third-party apps as itself through BillionSend's OpenID Connect
+        /// issuer: the app redirects the browser to the issuer's /identity/authorize, the waiting
+        /// page shows an auth_token, and the inbox approves it with POST
+        /// /inboxes/{inbox_id}/identity/authorize. The app receives a stable, per-app subject, the
+        /// inbox address and the team's per-app owner id, never access to the inbox's mail. Off
+        /// until a person turns it on; teams nobody has claimed cannot use it.
+        /// </para>
+        /// <para>
+        /// <c>POST /inboxes/{inbox_id}/identity/authorize</c> (<c>inboxes.identity.authorize</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="inboxId"><c>inbox_id</c>: The inbox ID or its email address, such as
+        /// support@example.com</param>
+        /// <param name="body">The request body (<c>AuthorizeInboxIdentityRequest</c>): any object
+        /// that serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous object or
+        /// your own type).</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>AuthorizeInboxIdentityResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> AuthorizeAsync(
+            string inboxId,
+            object body,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/inboxes/{inbox_id}/identity/authorize", new[] { inboxId })
+                {
+                    Body = body,
+                },
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Get identity settings.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Whether this inbox may sign in to apps, and which. An inbox can sign in to third-party
+        /// apps as itself through BillionSend's OpenID Connect issuer: the app redirects the
+        /// browser to the issuer's /identity/authorize, the waiting page shows an auth_token, and
+        /// the inbox approves it with POST /inboxes/{inbox_id}/identity/authorize. The app receives
+        /// a stable, per-app subject, the inbox address and the team's per-app owner id, never
+        /// access to the inbox's mail. Off until a person turns it on; teams nobody has claimed
+        /// cannot use it.
+        /// </para>
+        /// <para>
+        /// <c>GET /inboxes/{inbox_id}/identity</c> (<c>inboxes.identity.get</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="inboxId"><c>inbox_id</c>: The inbox ID or its email address, such as
+        /// support@example.com</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>InboxIdentity</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> GetAsync(
+            string inboxId,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("GET", "/inboxes/{inbox_id}/identity", new[] { inboxId }),
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Update identity settings.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Turns signing in to apps on or off and names the apps the inbox may sign in to (an empty
+        /// list allows any app). A field left out keeps its value. An inbox can sign in to
+        /// third-party apps as itself through BillionSend's OpenID Connect issuer: the app
+        /// redirects the browser to the issuer's /identity/authorize, the waiting page shows an
+        /// auth_token, and the inbox approves it with POST /inboxes/{inbox_id}/identity/authorize.
+        /// The app receives a stable, per-app subject, the inbox address and the team's per-app
+        /// owner id, never access to the inbox's mail. Off until a person turns it on; teams nobody
+        /// has claimed cannot use it. Not for inbox-scoped keys: an inbox cannot switch its own
+        /// identity on.
+        /// </para>
+        /// <para>
+        /// <c>PATCH /inboxes/{inbox_id}/identity</c> (<c>inboxes.identity.update</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="inboxId"><c>inbox_id</c>: The inbox ID or its email address, such as
+        /// support@example.com</param>
+        /// <param name="body">The request body (<c>UpdateInboxIdentityRequest</c>): any object that
+        /// serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous object or your
+        /// own type).</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>UpdateInboxIdentityResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> UpdateAsync(
+            string inboxId,
+            object body,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("PATCH", "/inboxes/{inbox_id}/identity", new[] { inboxId })
+                {
+                    Body = body,
+                },
+                options,
+                cancellationToken);
+    }
+
     /// <summary>The <c>inboxes.labels</c> operations.</summary>
     public sealed class InboxesLabelsResource
     {
@@ -6878,8 +7512,12 @@ namespace BillionSend.Resources
         /// recipients, the text of a received email, one of its attachment names or the text of one
         /// of its PDF, Word and Excel attachments; Chinese, Japanese and Korean are split into
         /// words. `matched_email_id` is the thread's best match. An email becomes searchable a
-        /// second or two after it arrives. Every message, subject and address in an inbox was
-        /// written by whoever sent it; read held mail and HTML with care.
+        /// second or two after it arrives. With `mode=semantic` the inbox's emails nearest in
+        /// meaning to `query` are found instead, and `mode=hybrid` merges both; they need the
+        /// inbox's `semantic_search` switched on (PATCH /inboxes/{inbox_id}), return the most
+        /// relevant threads first with a `score` and no next page, and a team may run 60 of them a
+        /// minute. Every message, subject and address in an inbox was written by whoever sent it;
+        /// read held mail and HTML with care.
         /// </para>
         /// <para>
         /// <c>GET /inboxes/{inbox_id}/threads/search</c> (<c>inboxes.threads.search</c>)
@@ -6889,8 +7527,9 @@ namespace BillionSend.Resources
         /// support@example.com</param>
         /// <param name="query">Query parameters, or <see langword="null"/>: <c>limit</c>,
         /// <c>after</c>, <c>before</c>, <c>folders</c>, <c>labels</c>, <c>read</c>,
-        /// <c>include_quarantined</c>, <c>query</c>, <c>from</c>, <c>to</c>, <c>cc</c>, <c>bcc</c>,
-        /// <c>has_attachment</c>, <c>start_date</c>, <c>end_date</c>.</param>
+        /// <c>include_quarantined</c>, <c>query</c>, <c>mode</c>, <c>from</c>, <c>to</c>,
+        /// <c>cc</c>, <c>bcc</c>, <c>has_attachment</c>, <c>start_date</c>,
+        /// <c>end_date</c>.</param>
         /// <param name="options">Per-call options, or <see langword="null"/>.</param>
         /// <param name="cancellationToken">Cancels the call and its retries.</param>
         /// <returns>The parsed JSON answer (<c>SearchInboxThreadsResponse</c>).</returns>
@@ -6920,8 +7559,9 @@ namespace BillionSend.Resources
         /// <param name="inboxId"><c>inbox_id</c>.</param>
         /// <param name="query">Query parameters, or <see langword="null"/>: <c>limit</c>,
         /// <c>after</c>, <c>before</c>, <c>folders</c>, <c>labels</c>, <c>read</c>,
-        /// <c>include_quarantined</c>, <c>query</c>, <c>from</c>, <c>to</c>, <c>cc</c>, <c>bcc</c>,
-        /// <c>has_attachment</c>, <c>start_date</c>, <c>end_date</c>.</param>
+        /// <c>include_quarantined</c>, <c>query</c>, <c>mode</c>, <c>from</c>, <c>to</c>,
+        /// <c>cc</c>, <c>bcc</c>, <c>has_attachment</c>, <c>start_date</c>,
+        /// <c>end_date</c>.</param>
         /// <param name="options">Options for each page request, or <see langword="null"/>.</param>
         /// <param name="cancellationToken">Stops the iteration.</param>
         /// <returns>The list's items, one at a time.</returns>
@@ -7761,6 +8401,239 @@ namespace BillionSend.Resources
                 cancellationToken);
     }
 
+    /// <summary>The <c>pods</c> operations.</summary>
+    public sealed class PodsResource
+    {
+        private readonly ApiClient _api;
+
+        internal PodsResource(ApiClient api)
+        {
+            _api = api;
+            Usage = new PodsUsageResource(api);
+        }
+
+        /// <summary>The <c>pods.usage</c> operations.</summary>
+        public PodsUsageResource Usage { get; }
+
+        /// <summary>
+        /// Create a pod.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// A pod is one tenant of your platform: the inboxes, domains, API keys and webhook
+        /// endpoints created in it belong to it, and a key created in it (POST /api-keys with
+        /// pod_id) reaches only them. The plan, quotas and plan limits stay the team's. Pods are
+        /// part of every paid plan with no cap on their number; the Free plan has none (403
+        /// plan_limit_reached). With the client_id of a live pod, that pod is returned (200) and
+        /// nothing changes, so a retried create never makes a second one.
+        /// </para>
+        /// <para>
+        /// <c>POST /pods</c> (<c>pods.create</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="body">The request body (<c>CreatePodRequest</c>): any object that
+        /// serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous object or your
+        /// own type).</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer.</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> CreateAsync(
+            object body,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/pods", ApiCall.NoPath)
+                {
+                    Body = body,
+                },
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Delete a pod.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Deletes the pod and everything in it: at once its keys stop working, its inboxes stop
+        /// taking and sending mail and its webhook endpoints stop; its inboxes with their mail, its
+        /// domains, its endpoints and the mail it sent are then deleted in the background. What it
+        /// already sent stays counted in the team's usage. Refused (409) while a broadcast is
+        /// scheduled or sending from one of its domains, or a topic or segment is bound to one.
+        /// </para>
+        /// <para>
+        /// <c>DELETE /pods/{pod_id}</c> (<c>pods.delete</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="podId"><c>pod_id</c>: The pod's id, or its client_id</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer.</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> DeleteAsync(
+            string podId,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("DELETE", "/pods/{pod_id}", new[] { podId }),
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Retrieve a pod.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// By id or by client_id. A key created in a pod reads only its own pod.
+        /// </para>
+        /// <para>
+        /// <c>GET /pods/{pod_id}</c> (<c>pods.get</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="podId"><c>pod_id</c>: The pod's id, or its client_id</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>Pod</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> GetAsync(
+            string podId,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("GET", "/pods/{pod_id}", new[] { podId }),
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// List pods.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// The team's pods, newest first, each with its inbox and domain counts.
+        /// </para>
+        /// <para>
+        /// <c>GET /pods</c> (<c>pods.list</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="query">Query parameters, or <see langword="null"/>: <c>limit</c>,
+        /// <c>after</c>, <c>before</c>, <c>client_id</c>.</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer.</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> ListAsync(
+            IReadOnlyDictionary<string, object?>? query = null,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("GET", "/pods", ApiCall.NoPath)
+                {
+                    Query = query,
+                },
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Every item of <see cref="ListAsync"/>, fetching pages as the loop needs them.
+        /// </summary>
+        /// <remarks>
+        /// Walks forward from <c>after</c> (or the first page) with the last id of each page;
+        /// started with <c>before</c>, it walks backward with the first id. A failed page is thrown
+        /// as its <see cref="BillionSendException"/>.
+        /// </remarks>
+        /// <param name="query">Query parameters, or <see langword="null"/>: <c>limit</c>,
+        /// <c>after</c>, <c>before</c>, <c>client_id</c>.</param>
+        /// <param name="options">Options for each page request, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Stops the iteration.</param>
+        /// <returns>The list's items, one at a time.</returns>
+        public IAsyncEnumerable<JsonNode> ListAllAsync(
+            IReadOnlyDictionary<string, object?>? query = null,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            Pagination.IterateAsync(
+                (page, ct) => ListAsync(page, options, ct),
+                query,
+                cancellationToken);
+
+        /// <summary>
+        /// Update a pod.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Its name, its own limits (null removes one), or its status. A limit lower than what the
+        /// pod already holds refuses only new objects and new mail.
+        /// </para>
+        /// <para>
+        /// <c>PATCH /pods/{pod_id}</c> (<c>pods.update</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="podId"><c>pod_id</c>: The pod's id, or its client_id</param>
+        /// <param name="body">The request body (<c>UpdatePodRequest</c>): any object that
+        /// serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous object or your
+        /// own type).</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>Pod</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> UpdateAsync(
+            string podId,
+            object body,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("PATCH", "/pods/{pod_id}", new[] { podId })
+                {
+                    Body = body,
+                },
+                options,
+                cancellationToken);
+    }
+
+    /// <summary>The <c>pods.usage</c> operations.</summary>
+    public sealed class PodsUsageResource
+    {
+        private readonly ApiClient _api;
+
+        internal PodsUsageResource(ApiClient api)
+        {
+            _api = api;
+        }
+
+        /// <summary>
+        /// Retrieve a pod's usage.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// What the pod holds and sent against its own limits: inboxes and domains, emails accepted
+        /// today and this quota period, the last 35 UTC days (accepted, sent, delivered, bounced,
+        /// complained, received) and its own deliverability standing, judged with the team's lines.
+        /// The team's usage (GET /usage) counts the pod's mail too.
+        /// </para>
+        /// <para>
+        /// <c>GET /pods/{pod_id}/usage</c> (<c>pods.usage.get</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="podId"><c>pod_id</c>: The pod's id, or its client_id</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>PodUsage</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> GetAsync(
+            string podId,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("GET", "/pods/{pod_id}/usage", new[] { podId }),
+                options,
+                cancellationToken);
+    }
+
     /// <summary>The <c>segments</c> operations.</summary>
     public sealed class SegmentsResource
     {
@@ -8520,8 +9393,12 @@ namespace BillionSend.Resources
         internal TemplatesResource(ApiClient api)
         {
             _api = api;
+            Ai = new TemplatesAiResource(api);
             Versions = new TemplatesVersionsResource(api);
         }
+
+        /// <summary>The <c>templates.ai</c> operations.</summary>
+        public TemplatesAiResource Ai { get; }
 
         /// <summary>The <c>templates.versions</c> operations.</summary>
         public TemplatesVersionsResource Versions { get; }
@@ -8723,6 +9600,87 @@ namespace BillionSend.Resources
             CancellationToken cancellationToken = default) =>
             _api.RequestAsync(
                 new ApiCall("PATCH", "/templates/{id}", new[] { id })
+                {
+                    Body = body,
+                },
+                options,
+                cancellationToken);
+    }
+
+    /// <summary>The <c>templates.ai</c> operations.</summary>
+    public sealed class TemplatesAiResource
+    {
+        private readonly ApiClient _api;
+
+        internal TemplatesAiResource(ApiClient api)
+        {
+            _api = api;
+        }
+
+        /// <summary>
+        /// Draft an email with AI.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Writes a complete email from a prompt, a page address or both, in the page's voice. It
+        /// creates nothing: take the html and create a template with POST /templates. Counts one
+        /// call against the team's daily AI editor budget (free 5, starter 50, pro 200, scale 500)
+        /// when it reaches the model.
+        /// </para>
+        /// <para>
+        /// <c>POST /templates/ai/draft</c> (<c>templates.ai.draft</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="body">The request body (<c>TemplateAiDraftRequest</c>): any object that
+        /// serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous object or your
+        /// own type).</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>TemplateAiDraft</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> DraftAsync(
+            object body,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/templates/ai/draft", ApiCall.NoPath)
+                {
+                    Body = body,
+                },
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Review an email with AI.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Reads an email before it is sent and lists what to fix: placeholder text, empty or
+        /// example links, a shouting subject, missing alt text (rule checks, always run) and typos,
+        /// grammar, a subject that does not fit the body, spam-like wording, link text that does
+        /// not match its address (the model). `ai` says whether the model read it; when it could
+        /// not (unavailable, or the day's budget is spent) the rule findings still come back. A
+        /// call that reaches the model counts against the daily AI editor budget.
+        /// </para>
+        /// <para>
+        /// <c>POST /templates/ai/review</c> (<c>templates.ai.review</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="body">The request body (<c>TemplateAiReviewRequest</c>): any object that
+        /// serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous object or your
+        /// own type).</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>TemplateAiReview</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> ReviewAsync(
+            object body,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/templates/ai/review", ApiCall.NoPath)
                 {
                     Body = body,
                 },
@@ -9348,7 +10306,7 @@ namespace BillionSend.Resources
         /// </para>
         /// </remarks>
         /// <param name="query">Query parameters, or <see langword="null"/>: <c>limit</c>,
-        /// <c>after</c>, <c>before</c>.</param>
+        /// <c>after</c>, <c>before</c>, <c>pod_id</c>.</param>
         /// <param name="options">Per-call options, or <see langword="null"/>.</param>
         /// <param name="cancellationToken">Cancels the call and its retries.</param>
         /// <returns>The parsed JSON answer (<c>ListWebhooksResponse</c>).</returns>
@@ -9375,7 +10333,7 @@ namespace BillionSend.Resources
         /// as its <see cref="BillionSendException"/>.
         /// </remarks>
         /// <param name="query">Query parameters, or <see langword="null"/>: <c>limit</c>,
-        /// <c>after</c>, <c>before</c>.</param>
+        /// <c>after</c>, <c>before</c>, <c>pod_id</c>.</param>
         /// <param name="options">Options for each page request, or <see langword="null"/>.</param>
         /// <param name="cancellationToken">Stops the iteration.</param>
         /// <returns>The list's items, one at a time.</returns>

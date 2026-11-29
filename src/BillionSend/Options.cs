@@ -84,6 +84,16 @@ namespace BillionSend
         Permissive,
     }
 
+    /// <summary>Options of a write that takes <c>If-Match</c> (the writes of an inbox's calendar).</summary>
+    public sealed class ConditionalRequestOptions : RequestOptions
+    {
+        /// <summary>
+        /// Sent as the <c>If-Match</c> header: the etag you read. The change applies only while the
+        /// resource still has it; the API answers 412 otherwise.
+        /// </summary>
+        public string? IfMatch { get; set; }
+    }
+
     /// <summary>Options of a batch write (<c>Contacts.Batch.CreateAsync</c>).</summary>
     public sealed class BatchRequestOptions : RequestOptions
     {

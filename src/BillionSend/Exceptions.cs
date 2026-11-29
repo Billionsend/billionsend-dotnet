@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace BillionSend
 {
@@ -49,6 +50,13 @@ namespace BillionSend
 
         /// <summary>The answer's <c>x-request-id</c>, or <see langword="null"/>.</summary>
         public string? RequestId { get; }
+
+        /// <summary>
+        /// The headers of the answer that failed, with lower-case names (a repeated header's values
+        /// joined with a comma); empty when there was no HTTP answer. An x402 payment challenge is
+        /// the <c>payment-required</c> header of a 402.
+        /// </summary>
+        public IReadOnlyDictionary<string, string> Headers { get; internal set; } = new Dictionary<string, string>();
 
         /// <summary>The raw <c>retry-after</c> of the answer, for the retry loop.</summary>
         internal string? RetryAfterHeader { get; set; }

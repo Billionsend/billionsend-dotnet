@@ -39,6 +39,7 @@ OUTPUT = ROOT / "src" / "BillionSend" / "Generated" / "Resources.g.cs"
 HTTP_METHODS = ("get", "put", "post", "patch", "delete")
 IDEMPOTENCY_KEY_HEADER = "idempotency-key"
 BATCH_VALIDATION_HEADER = "x-batch-validation"
+IF_MATCH_HEADER = "if-match"
 WIDTH = 100
 
 # One inbox's stream is over after that inbox's deletion or expiry.
@@ -142,6 +143,7 @@ class Operation:
     response_schema: str | None = None
     idempotent: bool = False
     batch_validation: bool = False
+    if_match: bool = False
     auth: bool = True
     stream: bool = False
     paginated: bool = False
@@ -215,6 +217,8 @@ class Spec:
                     o.idempotent = True
                 elif name.lower() == BATCH_VALIDATION_HEADER:
                     o.batch_validation = True
+                elif name.lower() == IF_MATCH_HEADER:
+                    o.if_match = True
                 else:
                     raise SystemExit(f"{method} {path}: unhandled header parameter {name}")
                 continue
@@ -297,6 +301,8 @@ def options_type(op: Operation) -> str:
         return "IdempotentRequestOptions"
     if op.batch_validation:
         return "BatchRequestOptions"
+    if op.if_match:
+        return "ConditionalRequestOptions"
     return "RequestOptions"
 
 
@@ -444,6 +450,8 @@ def call_lines(op: Operation, indent: str) -> list[str]:
         init.append("Auth = false")
     if op.batch_validation:
         init.append("BatchValidation = options?.BatchValidation")
+    if op.if_match:
+        init.append("IfMatch = options?.IfMatch")
     head = [f'{indent}new ApiCall("{op.method}", "{op.path}", {path})']
     if len(head[0]) + 1 > WIDTH:
         head = [

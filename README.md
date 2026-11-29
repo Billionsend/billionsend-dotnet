@@ -2,7 +2,7 @@
 
 The official .NET client for the [BillionSend](https://billionsend.com) email API: send email, run inboxes for people and agents, stream inbox events, verify webhooks, and manage domains, contacts and broadcasts.
 
-- Every API operation, one async method each, named after the BillionSend OpenAPI document. This version (0.5.0) covers all 243 operations of the published document; the snapshot it is built from is `openapi/api.openapi.json`.
+- Every API operation, one async method each, named after the BillionSend OpenAPI document. This version (0.6.0) covers all 266 operations of the published document; the snapshot it is built from is `openapi/api.openapi.json`.
 - Answers as `System.Text.Json` trees (`JsonNode`); failures as exceptions you can tell apart by type.
 - Safe sends: every send carries an `Idempotency-Key`, so retries after a timeout never send twice.
 - `IAsyncEnumerable` for every cursor list and for live inbox events, with automatic resume.
@@ -185,6 +185,79 @@ var code = await client.Inboxes.Codes.LatestAsync("support@acme.dev", new Dictio
 });
 ```
 
+## An agent that pays from its own wallet
+
+`Agent.Wallet.TopupAsync` needs no API key: the wallet that pays is the account. The first answer is a `402` whose `PAYMENT-REQUIRED` header is the [x402](https://x402.org) challenge; sign it with your x402 client and repeat the request with the signed payment in the `PAYMENT-SIGNATURE` header. The first top-up of a wallet opens its account and returns its key once; `Agent.Wallet.GetAsync` reads the balance after that.
+
+```csharp
+using var anonymous = new BillionSendClient(); // no key yet
+var amount = new { amount = 5 }; // whole US dollars: 5, 10, 20 or 50
+System.Text.Json.Nodes.JsonNode? paid;
+try
+{
+    paid = await anonymous.Agent.Wallet.TopupAsync(amount);
+}
+catch (BillionSendException e) when (e.StatusCode == 402)
+{
+    var signed = Sign(e.Headers["payment-required"]); // your x402 client
+    paid = await anonymous.Agent.Wallet.TopupAsync(amount, new RequestOptions
+    {
+        Headers = new Dictionary<string, string> { ["PAYMENT-SIGNATURE"] = signed },
+    });
+}
+
+using var agent = new BillionSendClient((string)paid!["api_key"]!); // returned once, by the first top-up
+Console.WriteLine((await agent.Agent.Wallet.GetAsync())!["balance_micros"]);
+```
+
+## Pods
+
+A platform that gives its own customers email creates one pod per customer: its inboxes, domains, webhooks and keys are isolated from every other pod's. `client_id` is your id for the tenant, and a repeat create with it answers the live pod.
+
+```csharp
+var pod = await client.Pods.CreateAsync(new { name = "Acme Inc.", client_id = "customer_12345" });
+var podKey = await client.ApiKeys.CreateAsync(new { name = "acme", pod_id = (string)pod!["id"]! }); // reaches only this pod
+var podInbox = await client.Inboxes.CreateAsync(new { username = "support", pod_id = (string)pod["id"]! });
+var usage = await client.Pods.Usage.GetAsync("customer_12345"); // a pod is read by its id or its client_id
+```
+
+## Calendar, AI editor and semantic search
+
+Every inbox has a calendar: invitations that arrive by mail land in it and events you create can invite attendees. A write takes the etag you read as `ConditionalRequestOptions.IfMatch` and the API answers `412` when the resource changed since. `Templates.Ai.DraftAsync` drafts a template from a prompt or a page and `ReviewAsync` checks one before it is sent. Thread search takes `mode`: `text` (the default), `semantic` or `hybrid`, the last two on an inbox with `semantic_search` switched on.
+
+```csharp
+var calendarEvent = await client.Inboxes.Calendar.CreateEventAsync("support@acme.dev", new
+{
+    title = "Onboarding call",
+    start = "2026-12-10T15:00:00",
+    end = "2026-12-10T15:30:00",
+    timezone = "Europe/Paris",
+    attendees = new[] { new { email = "ana@example.com" } },
+});
+var agenda = await client.Inboxes.Calendar.GetAgendaAsync("support@acme.dev", new Dictionary<string, object?>
+{
+    ["after"] = "2026-12-10T00:00:00Z",
+    ["before"] = "2026-12-17T00:00:00Z",
+});
+await client.Inboxes.Calendar.RespondToEventAsync(
+    "support@acme.dev",
+    (string)calendarEvent!["event_id"]!,
+    new { status = "accepted" },
+    new ConditionalRequestOptions { IfMatch = (string)calendarEvent["etag"]! });
+
+var draft = await client.Templates.Ai.DraftAsync(new { prompt = "A welcome email for new customers of a bike shop" });
+var review = await client.Templates.Ai.ReviewAsync(new { subject = "Welcome", html = "<p>Hi {{{FIRST_NAME}}}</p>" });
+var found = await client.Inboxes.Threads.SearchAsync("support@acme.dev", new Dictionary<string, object?>
+{
+    ["query"] = "refund for a late parcel",
+    ["mode"] = "hybrid",
+});
+```
+
+## Testing
+
+`delivered@test.billionsend.com`, `bounced@test.billionsend.com`, `complained@test.billionsend.com` and `delayed@test.billionsend.com` answer the way a real mailbox would without sending anything, so your code and webhooks can be tested with no risk to your reputation (add `+label` to tell tests apart).
+
 ## Live events
 
 `client.Inboxes.Events.StreamAsync()` streams every inbox event of the team (it needs a team-wide key); `client.Inboxes.Events.StreamInboxAsync(inbox)` streams one inbox. Both return once the stream is open (or throw the error that refused it), and give an `EventStream` to read with `await foreach`:
@@ -360,7 +433,7 @@ Every method takes a `RequestOptions` (or its subclass for that operation) with 
 | `ContactProperties`, `Segments`, `Topics` | create, list, get, update, delete (segment contacts under `Segments.Contacts`) |
 | `Broadcasts` | create, list, get, update, delete, send, duplicate, cancel, recipients, clicked links |
 | `BroadcastGroups` | one send from several sending domains: create, list, get, update, remove, send, cancel |
-| `Templates` | create, list, get, update, delete, publish, duplicate |
+| `Templates` | create, list, get, update, delete, publish, duplicate, `Versions` (restore), `Ai` (draft, review) |
 | `Webhooks` | create, list, get, update, delete, rotate signing secret, `Events` (list, get, replay, `Attempts` (list)) |
 | `Automations` | create, list, get, update, remove, validate, duplicate, simulate, stop (optionally `cancel_runs`), metrics, `Runs` (list, get, cancel) |
 | `Events` | create, list, get, update, remove, send (custom events that start automations) |
@@ -371,7 +444,10 @@ Every method takes a `RequestOptions` (or its subclass for that operation) with 
 | `Logs` | list, get |
 | `OauthGrants` | list, revoke |
 | `Inboxes` | create, list, get, update, delete, send, `Agent` (get, update), `Safety` (get, update), `Labels` (list, create, update, delete), `Threads` (search, list, get, update, delete, `Emails` (list, get, reply, forward), `Labels` (add, set, remove)), `Quarantine` (list, release), `Codes` (latest), `Drafts` (create, list, get, update, delete, send, reject), `Events` (stream, stream one inbox) |
-| `Agent` | signup, status, claim email |
+| `Agent` | signup, status, claim email, `Billing` (get, subscribe, pay invoice, cancel), `Wallet` (get, topup) |
+| `Billing` | get, `Plans` (list), `Plan` (change), `Overage` (set), `Addons` (set), `Subscription` (cancel, resume), `Portal` (create), `Invoices` (list, list all) |
+| `Team`, `Notifications`, `Exports` | team: get, update, `Members`, `Invitations`; notification settings: get, `Preferences`, `Addresses`; exports: create, get |
+| `Pods` | create, list (and `ListAllAsync`, filtered by `client_id`), get, update, delete, `Usage` (get) |
 
 Each method's documentation names the API schema of its body and answer (`SendEmailRequest`, `Inbox`, …), described in the [API reference](https://billionsend.com/docs).
 

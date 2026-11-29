@@ -49,6 +49,68 @@ internal static class ReadmeExamples
         Console.WriteLine(signup["inbox"]?["email_address"]);
     }
 
+    private static string Sign(string challenge) => challenge;
+
+    public static async Task AgentWallet()
+    {
+        using var anonymous = new BillionSendClient(); // no key yet
+        var amount = new { amount = 5 }; // whole US dollars: 5, 10, 20 or 50
+        System.Text.Json.Nodes.JsonNode? paid;
+        try
+        {
+            paid = await anonymous.Agent.Wallet.TopupAsync(amount);
+        }
+        catch (BillionSendException e) when (e.StatusCode == 402)
+        {
+            var signed = Sign(e.Headers["payment-required"]); // your x402 client
+            paid = await anonymous.Agent.Wallet.TopupAsync(amount, new RequestOptions
+            {
+                Headers = new Dictionary<string, string> { ["PAYMENT-SIGNATURE"] = signed },
+            });
+        }
+
+        using var agent = new BillionSendClient((string)paid!["api_key"]!); // returned once, by the first top-up
+        Console.WriteLine((await agent.Agent.Wallet.GetAsync())!["balance_micros"]);
+    }
+
+    public static async Task Pods(BillionSendClient client)
+    {
+        var pod = await client.Pods.CreateAsync(new { name = "Acme Inc.", client_id = "customer_12345" });
+        var podKey = await client.ApiKeys.CreateAsync(new { name = "acme", pod_id = (string)pod!["id"]! }); // reaches only this pod
+        var podInbox = await client.Inboxes.CreateAsync(new { username = "support", pod_id = (string)pod["id"]! });
+        var usage = await client.Pods.Usage.GetAsync("customer_12345"); // a pod is read by its id or its client_id
+    }
+
+    public static async Task CalendarAiAndSearch(BillionSendClient client)
+    {
+        var calendarEvent = await client.Inboxes.Calendar.CreateEventAsync("support@acme.dev", new
+        {
+            title = "Onboarding call",
+            start = "2026-12-10T15:00:00",
+            end = "2026-12-10T15:30:00",
+            timezone = "Europe/Paris",
+            attendees = new[] { new { email = "ana@example.com" } },
+        });
+        var agenda = await client.Inboxes.Calendar.GetAgendaAsync("support@acme.dev", new Dictionary<string, object?>
+        {
+            ["after"] = "2026-12-10T00:00:00Z",
+            ["before"] = "2026-12-17T00:00:00Z",
+        });
+        await client.Inboxes.Calendar.RespondToEventAsync(
+            "support@acme.dev",
+            (string)calendarEvent!["event_id"]!,
+            new { status = "accepted" },
+            new ConditionalRequestOptions { IfMatch = (string)calendarEvent["etag"]! });
+
+        var draft = await client.Templates.Ai.DraftAsync(new { prompt = "A welcome email for new customers of a bike shop" });
+        var review = await client.Templates.Ai.ReviewAsync(new { subject = "Welcome", html = "<p>Hi {{{FIRST_NAME}}}</p>" });
+        var found = await client.Inboxes.Threads.SearchAsync("support@acme.dev", new Dictionary<string, object?>
+        {
+            ["query"] = "refund for a late parcel",
+            ["mode"] = "hybrid",
+        });
+    }
+
     public static async Task ImportContacts(BillionSendClient client)
     {
         var file = await FileUpload.FromFileAsync("people.csv");

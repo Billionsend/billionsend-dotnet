@@ -258,6 +258,11 @@ namespace BillionSend.Internal
                 headers["x-batch-validation"] = validation == BatchValidation.Permissive ? "permissive" : "strict";
             }
 
+            if (call.IfMatch is not null)
+            {
+                headers["If-Match"] = call.IfMatch;
+            }
+
             if (lastEventId is not null)
             {
                 headers["Last-Event-ID"] = lastEventId;
@@ -347,6 +352,18 @@ namespace BillionSend.Internal
             return request;
         }
 
+        /// <summary>The headers of an answer, lower-cased, a repeated one's values joined with a comma.</summary>
+        private static Dictionary<string, string> HeadersOf(HttpResponseMessage response)
+        {
+            var all = new Dictionary<string, string>();
+            foreach (var header in response.Headers.Concat(response.Content.Headers))
+            {
+                all[header.Key.ToLowerInvariant()] = string.Join(", ", header.Value);
+            }
+
+            return all;
+        }
+
         private async Task<JsonNode?> JsonAttemptAsync(Prepared prepared, TimeSpan timeout, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -362,13 +379,15 @@ namespace BillionSend.Internal
                 var requestId = Header(response, "x-request-id");
                 if (!response.IsSuccessStatusCode)
                 {
-                    throw Errors.FromResponse(
+                    var failure = Errors.FromResponse(
                         (int)response.StatusCode,
                         response.ReasonPhrase,
                         text,
                         requestId,
                         Header(response, "Retry-After"),
                         Now());
+                    failure.Headers = HeadersOf(response);
+                    throw failure;
                 }
 
                 // An answer with no body (a 204, say) is a success with nothing to parse.
@@ -412,13 +431,15 @@ namespace BillionSend.Internal
                 if (!response.IsSuccessStatusCode)
                 {
                     var text = await response.Content.ReadAsStringAsync(cts.Token).ConfigureAwait(false);
-                    throw Errors.FromResponse(
+                    var failure = Errors.FromResponse(
                         (int)response.StatusCode,
                         response.ReasonPhrase,
                         text,
                         requestId,
                         Header(response, "Retry-After"),
                         Now());
+                    failure.Headers = HeadersOf(response);
+                    throw failure;
                 }
 
                 var contentType = response.Content.Headers.ContentType?.MediaType;
