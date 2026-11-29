@@ -1,12 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (2026-11-29)
 
 - The OpenAPI snapshot follows the published document (243 operations, up from 193).
 - New resources: `Billing` (`GetAsync`, `Plans.ListAsync`, `Plan.ChangeAsync`, `Addons.SetAsync`, `Overage.SetAsync`, `Invoices.ListAsync`, `Portal.CreateAsync`, `Subscription.CancelAsync` and `ResumeAsync`), `Agent.Billing` (`GetAsync`, `SubscribeAsync`, `PayInvoiceAsync`, `CancelAsync`), `Team` (`GetAsync`, `UpdateAsync`, `Members`, `Invitations`), `Notifications` (`GetAsync`, `Addresses`, `Preferences.SetAsync`) and `Exports` (`CreateAsync`, `GetAsync`).
 - New operations: `Broadcasts.PauseAsync`, `ResumeAsync`, `TestAsync` and `UnscheduleAsync`; `Automations.Runs.RetryAsync` and `RetryFailedAsync`; `Events.Inbox.ReplayAsync` and `ReplayDeadAsync`; `Inboxes.Filters.SetAsync`, `Inboxes.ForwardAddresses`, `Inboxes.Webhook.SetAsync`, `Inboxes.Threads.AssignAsync`; `Domains.ConnectAsync` and `Domains.Forge.EnableAsync`; `Contacts.Unreachable.RemoveAsync`; `Templates.Versions.RestoreAsync`; `Webhooks.TestAsync`.
 - `Inboxes.Messages.ImportAsync(inboxId, bytes, query)` sends the bytes of one message as `message/rfc822`; `received_at` is required in the query, `thread_key` and `read` are optional.
 - `Domains.VerifyAsync(id, body)` and `Domains.Forge.EnableAsync(id, body)` take an optional body. `Emails.Receiving.ListAsync` takes `start_date` and `end_date`. `Billing.Invoices.ListAsync` pages with `after` only.
+- The snapshot also follows the API's tax and deep-verification billing: `POST /agent/billing/plan` can answer 422 `tax_location_unknown`, the estimate of a verification answers `payment_due`, and `POST /verifications` can answer 403 `verification_payment_due`.
 
 ## 0.4.0 (2026-11-28)
 
