@@ -49,30 +49,6 @@ internal static class ReadmeExamples
         Console.WriteLine(signup["inbox"]?["email_address"]);
     }
 
-    private static string Sign(string challenge) => challenge;
-
-    public static async Task AgentWallet()
-    {
-        using var anonymous = new BillionSendClient(); // no key yet
-        var amount = new { amount = 5 }; // whole US dollars: 5, 10, 20 or 50
-        System.Text.Json.Nodes.JsonNode? paid;
-        try
-        {
-            paid = await anonymous.Agent.Wallet.TopupAsync(amount);
-        }
-        catch (BillionSendException e) when (e.StatusCode == 402)
-        {
-            var signed = Sign(e.Headers["payment-required"]); // your x402 client
-            paid = await anonymous.Agent.Wallet.TopupAsync(amount, new RequestOptions
-            {
-                Headers = new Dictionary<string, string> { ["PAYMENT-SIGNATURE"] = signed },
-            });
-        }
-
-        using var agent = new BillionSendClient((string)paid!["api_key"]!); // returned once, by the first top-up
-        Console.WriteLine((await agent.Agent.Wallet.GetAsync())!["balance_micros"]);
-    }
-
     public static async Task Pods(BillionSendClient client)
     {
         var pod = await client.Pods.CreateAsync(new { name = "Acme Inc.", client_id = "customer_12345" });

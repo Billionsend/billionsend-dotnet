@@ -261,8 +261,6 @@ public sealed class CoverageTests : MockTest
             ["PATCH /pods/{pod_id}"] = c => J(c.Pods.UpdateAsync(Id, Body("PATCH /pods/{pod_id}"))),
             ["DELETE /pods/{pod_id}"] = c => J(c.Pods.DeleteAsync(Id)),
             ["GET /pods/{pod_id}/usage"] = c => J(c.Pods.Usage.GetAsync(Id)),
-            ["GET /agent/wallet"] = c => J(c.Agent.Wallet.GetAsync()),
-            ["POST /agent/wallet/topup"] = c => J(c.Agent.Wallet.TopupAsync(Body("POST /agent/wallet/topup"))),
             ["POST /templates/ai/draft"] = c => J(c.Templates.Ai.DraftAsync(Body("POST /templates/ai/draft"))),
             ["POST /templates/ai/review"] = c => J(c.Templates.Ai.ReviewAsync(Body("POST /templates/ai/review"))),
             ["GET /inboxes/{inbox_id}/identity"] = c => J(c.Inboxes.Identity.GetAsync(Id)),
@@ -309,7 +307,7 @@ public sealed class CoverageTests : MockTest
     [Fact]
     public void HasExactlyOneCallPerOperationOfTheSnapshot()
     {
-        Assert.Equal(266, Spec.OperationKeys.Count);
+        Assert.Equal(264, Spec.OperationKeys.Count);
         Assert.Empty(Spec.OperationKeys.Except(Calls.Keys).Order());
         Assert.Empty(Calls.Keys.Except(Spec.OperationKeys).Order());
     }
@@ -377,7 +375,7 @@ public sealed class CoverageTests : MockTest
         Assert.Equal(Calls.Count, Mock.Hits.Count);
         Assert.Empty(Spec.OperationKeys.Except(reached).Order());
         Assert.Empty(reached.Except(Spec.OperationKeys).Order());
-        Assert.Equal(266, reached.Count);
+        Assert.Equal(264, reached.Count);
     }
 
     private static MethodInfo? FindMethod(BillionSendClient client, string operationId, string suffix)

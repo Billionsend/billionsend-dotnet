@@ -2,7 +2,7 @@
 
 The official .NET client for the [BillionSend](https://billionsend.com) email API: send email, run inboxes for people and agents, stream inbox events, verify webhooks, and manage domains, contacts and broadcasts.
 
-- Every API operation, one async method each, named after the BillionSend OpenAPI document. This version (0.6.0) covers all 266 operations of the published document; the snapshot it is built from is `openapi/api.openapi.json`.
+- Every API operation, one async method each, named after the BillionSend OpenAPI document. This version (0.7.0) covers all 264 operations of the published document; the snapshot it is built from is `openapi/api.openapi.json`.
 - Answers as `System.Text.Json` trees (`JsonNode`); failures as exceptions you can tell apart by type.
 - Safe sends: every send carries an `Idempotency-Key`, so retries after a timeout never send twice.
 - `IAsyncEnumerable` for every cursor list and for live inbox events, with automatic resume.
@@ -183,31 +183,6 @@ var code = await client.Inboxes.Codes.LatestAsync("support@acme.dev", new Dictio
     ["from"] = "example.com",
     ["wait"] = 30,
 });
-```
-
-## An agent that pays from its own wallet
-
-`Agent.Wallet.TopupAsync` needs no API key: the wallet that pays is the account. The first answer is a `402` whose `PAYMENT-REQUIRED` header is the [x402](https://x402.org) challenge; sign it with your x402 client and repeat the request with the signed payment in the `PAYMENT-SIGNATURE` header. The first top-up of a wallet opens its account and returns its key once; `Agent.Wallet.GetAsync` reads the balance after that.
-
-```csharp
-using var anonymous = new BillionSendClient(); // no key yet
-var amount = new { amount = 5 }; // whole US dollars: 5, 10, 20 or 50
-System.Text.Json.Nodes.JsonNode? paid;
-try
-{
-    paid = await anonymous.Agent.Wallet.TopupAsync(amount);
-}
-catch (BillionSendException e) when (e.StatusCode == 402)
-{
-    var signed = Sign(e.Headers["payment-required"]); // your x402 client
-    paid = await anonymous.Agent.Wallet.TopupAsync(amount, new RequestOptions
-    {
-        Headers = new Dictionary<string, string> { ["PAYMENT-SIGNATURE"] = signed },
-    });
-}
-
-using var agent = new BillionSendClient((string)paid!["api_key"]!); // returned once, by the first top-up
-Console.WriteLine((await agent.Agent.Wallet.GetAsync())!["balance_micros"]);
 ```
 
 ## Pods
@@ -444,7 +419,7 @@ Every method takes a `RequestOptions` (or its subclass for that operation) with 
 | `Logs` | list, get |
 | `OauthGrants` | list, revoke |
 | `Inboxes` | create, list, get, update, delete, send, `Agent` (get, update), `Safety` (get, update), `Labels` (list, create, update, delete), `Threads` (search, list, get, update, delete, `Emails` (list, get, reply, forward), `Labels` (add, set, remove)), `Quarantine` (list, release), `Codes` (latest), `Drafts` (create, list, get, update, delete, send, reject), `Events` (stream, stream one inbox) |
-| `Agent` | signup, status, claim email, `Billing` (get, subscribe, pay invoice, cancel), `Wallet` (get, topup) |
+| `Agent` | signup, status, claim email, `Billing` (get, subscribe, pay invoice, cancel) |
 | `Billing` | get, `Plans` (list), `Plan` (change), `Overage` (set), `Addons` (set), `Subscription` (cancel, resume), `Portal` (create), `Invoices` (list, list all) |
 | `Team`, `Notifications`, `Exports` | team: get, update, `Members`, `Invitations`; notification settings: get, `Preferences`, `Addresses`; exports: create, get |
 | `Pods` | create, list (and `ListAllAsync`, filtered by `client_id`), get, update, delete, `Usage` (get) |

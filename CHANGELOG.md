@@ -1,13 +1,19 @@
 # Changelog
 
+## 0.7.0 (2026-12-01)
+
+The OpenAPI snapshot follows the document the API now publishes (264 operations, down from 266).
+
+- Removed `Agent.Wallet` (`GetAsync`, `TopupAsync`): the API no longer publishes those two operations. An agent pays for its plan with `Agent.Billing.SubscribeAsync` and `Agent.Billing.PayInvoiceAsync`.
+
 ## 0.6.0 (2026-11-29)
 
 - The OpenAPI snapshot follows the published document (266 operations, up from 243).
-- New resources and operations: `Pods` (`CreateAsync`, `ListAsync` and `ListAllAsync` with the `client_id` filter, `GetAsync`, `UpdateAsync`, `DeleteAsync`, `Usage.GetAsync`); `Agent.Wallet` (`GetAsync`, `TopupAsync`) for an account a crypto wallet opened, where `TopupAsync` takes no API key; `Templates.Ai` (`DraftAsync`, `ReviewAsync`); `Inboxes.Calendar` (`GetAsync`, `UpdateAsync`, `ListEventsAsync`, `CreateEventAsync`, `GetAgendaAsync`, `GetEventAsync`, `UpdateEventAsync`, `DeleteEventAsync`, `ListEventInstancesAsync`, `RespondToEventAsync`); `Inboxes.Identity` (`GetAsync`, `UpdateAsync`, `AuthorizeAsync`).
+- New resources and operations: `Pods` (`CreateAsync`, `ListAsync` and `ListAllAsync` with the `client_id` filter, `GetAsync`, `UpdateAsync`, `DeleteAsync`, `Usage.GetAsync`); `Agent.Wallet` (`GetAsync`, `TopupAsync`); `Templates.Ai` (`DraftAsync`, `ReviewAsync`); `Inboxes.Calendar` (`GetAsync`, `UpdateAsync`, `ListEventsAsync`, `CreateEventAsync`, `GetAgendaAsync`, `GetEventAsync`, `UpdateEventAsync`, `DeleteEventAsync`, `ListEventInstancesAsync`, `RespondToEventAsync`); `Inboxes.Identity` (`GetAsync`, `UpdateAsync`, `AuthorizeAsync`).
 - The writes of an inbox's calendar take `ConditionalRequestOptions` (new): `IfMatch` is the etag you read, sent as `If-Match`; the API answers 412 when the resource changed since. The generator reads the header from the document.
 - `pod_id` goes in the create bodies of domains, claims, API keys, webhooks and inboxes and in their lists' query; `Inboxes.Threads.SearchAsync` takes `mode` (`text`, `semantic`, `hybrid`).
-- `BillionSendException.Headers` holds the failed answer's headers (lower-case names, a repeated header's values joined with a comma), so the x402 challenge of a 402 (`payment-required`) can be read; it is empty when there was no HTTP answer.
-- README: sections for the wallet, pods, the calendar, the AI editor and semantic search, and the test addresses; the resource table lists billing, team, notifications, exports and pods.
+- `BillionSendException.Headers` holds the failed answer's headers (lower-case names, a repeated header's values joined with a comma); it is empty when there was no HTTP answer.
+- README: sections for pods, the calendar, the AI editor and semantic search, and the test addresses; the resource table lists billing, team, notifications, exports and pods.
 
 ## 0.5.0 (2026-11-29)
 
