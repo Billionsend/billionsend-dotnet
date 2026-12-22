@@ -128,14 +128,16 @@ public sealed class ResourceTests : MockTest
     }
 
     [Fact]
-    public async Task SignsUpWithoutAKeyThenReadsItsStatus()
+    public async Task SignsUpAndVerifiesWithoutAKeyThenReadsItsStatus()
     {
         using var client = Client();
-        var signup = await client.Agent.SignupAsync(new { human_email = "owner@example.com", name = "Support agent" });
+        var pending = await client.Agent.SignupAsync(new { human_email = "owner@example.com", name = "Support agent" });
+        var account = await client.Agent.VerifyAsync(new { id = (string)pending!["id"]!, code = "123456" });
         await client.Agent.StatusAsync();
-        Assert.NotNull(signup);
+        Assert.NotNull(account);
         Assert.Null(Mock.Hits[0].Header("authorization"));
-        Assert.Equal($"Bearer {ContractMock.ApiKey}", Mock.Hits[1].Header("authorization"));
+        Assert.Null(Mock.Hits[1].Header("authorization"));
+        Assert.Equal($"Bearer {ContractMock.ApiKey}", Mock.Hits[2].Header("authorization"));
     }
 
     [Fact]

@@ -352,7 +352,8 @@ public static class Spec
             return text;
         }
 
-        text = "value";
+        // The one pattern that "value" cannot satisfy: the emailed six-digit code.
+        text = ((string?)s["pattern"])?.Contains("\\d{6}") == true ? "123456" : "value";
         if ((int?)s["minLength"] is int min && text.Length < min)
         {
             text = text.PadRight(min, 'x');

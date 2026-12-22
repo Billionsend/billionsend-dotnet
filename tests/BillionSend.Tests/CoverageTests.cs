@@ -28,6 +28,7 @@ public sealed class CoverageTests : MockTest
         {
             ["POST /agent/claim-email"] = c => J(c.Agent.ClaimEmailAsync()),
             ["POST /agent/signup"] = c => J(c.Agent.SignupAsync(Body("POST /agent/signup"))),
+            ["POST /agent/signup/verify"] = c => J(c.Agent.VerifyAsync(Body("POST /agent/signup/verify"))),
             ["GET /agent/status"] = c => J(c.Agent.StatusAsync()),
             ["GET /api-keys"] = c => J(c.ApiKeys.ListAsync()),
             ["POST /api-keys"] = c => J(c.ApiKeys.CreateAsync(Body("POST /api-keys"))),
@@ -49,6 +50,7 @@ public sealed class CoverageTests : MockTest
             ["GET /broadcasts/{id}"] = c => J(c.Broadcasts.GetAsync(Id)),
             ["PATCH /broadcasts/{id}"] = c => J(c.Broadcasts.UpdateAsync(Id, null)),
             ["POST /broadcasts/{id}/cancel"] = c => J(c.Broadcasts.CancelAsync(Id)),
+            ["POST /broadcasts/{id}/estimate"] = c => J(c.Broadcasts.EstimateAsync(Id, Body("POST /broadcasts/{id}/estimate"))),
             ["POST /broadcasts/{id}/duplicate"] = c => J(c.Broadcasts.DuplicateAsync(Id)),
             ["POST /broadcasts/{id}/send"] = c => J(c.Broadcasts.SendAsync(Id, null)),
             ["GET /contact-properties"] = c => J(c.ContactProperties.ListAsync()),
@@ -159,6 +161,7 @@ public sealed class CoverageTests : MockTest
             ["PATCH /topics/{id}"] = c => J(c.Topics.UpdateAsync(Id, null)),
             ["GET /unsubscribes"] = c => J(c.Unsubscribes.ListAsync(Q(("domain_id", Id)))),
             ["POST /unsubscribes"] = c => J(c.Unsubscribes.CreateAsync(Body("POST /unsubscribes"))),
+            ["POST /unsubscribes/resubscribe"] = c => J(c.Unsubscribes.ResubscribeAsync(Body("POST /unsubscribes/resubscribe"))),
             ["GET /usage"] = c => J(c.Usage.GetAsync()),
             ["GET /verifications"] = c => J(c.Verifications.ListAsync()),
             ["POST /verifications"] = c => J(c.Verifications.CreateAsync(Body("POST /verifications"))),
@@ -307,7 +310,7 @@ public sealed class CoverageTests : MockTest
     [Fact]
     public void HasExactlyOneCallPerOperationOfTheSnapshot()
     {
-        Assert.Equal(264, Spec.OperationKeys.Count);
+        Assert.Equal(267, Spec.OperationKeys.Count);
         Assert.Empty(Spec.OperationKeys.Except(Calls.Keys).Order());
         Assert.Empty(Calls.Keys.Except(Spec.OperationKeys).Order());
     }
@@ -375,7 +378,7 @@ public sealed class CoverageTests : MockTest
         Assert.Equal(Calls.Count, Mock.Hits.Count);
         Assert.Empty(Spec.OperationKeys.Except(reached).Order());
         Assert.Empty(reached.Except(Spec.OperationKeys).Order());
-        Assert.Equal(264, reached.Count);
+        Assert.Equal(267, reached.Count);
     }
 
     private static MethodInfo? FindMethod(BillionSendClient client, string operationId, string suffix)

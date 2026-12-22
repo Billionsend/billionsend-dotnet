@@ -2,7 +2,7 @@
 
 The official .NET client for the [BillionSend](https://billionsend.com) email API: send email, run inboxes for people and agents, stream inbox events, verify webhooks, and manage domains, contacts and broadcasts.
 
-- Every API operation, one async method each, named after the BillionSend OpenAPI document. This version (0.7.0) covers all 264 operations of the published document; the snapshot it is built from is `openapi/api.openapi.json`.
+- Every API operation, one async method each, named after the BillionSend OpenAPI document. This version (0.8.0) covers all 267 operations of the published document; the snapshot it is built from is `openapi/api.openapi.json`.
 - Answers as `System.Text.Json` trees (`JsonNode`); failures as exceptions you can tell apart by type.
 - Safe sends: every send carries an `Idempotency-Key`, so retries after a timeout never send twice.
 - `IAsyncEnumerable` for every cursor list and for live inbox events, with automatic resume.
@@ -47,19 +47,22 @@ var client = new BillionSendClient("bs_...");
 
 A key restricted to one inbox is what an agent should hold; see [API keys](https://billionsend.com/docs/api-keys). Calling an operation without any key configured throws an `AuthenticationException` named `missing_api_key` before anything is sent.
 
-**Agent sign-up.** An agent can create its own account with no API key; the answer carries the new key and inbox:
+**Agent sign-up.** An agent can create its own account with no API key, in two steps: `SignupAsync` mails a six-digit code to the person behind it, and `VerifyAsync` takes that code and answers with the new key and inbox:
 
 ```csharp
 using var anonymous = new BillionSendClient();
-var signup = await anonymous.Agent.SignupAsync(new
+var pending = await anonymous.Agent.SignupAsync(new
 {
     human_email = "owner@acme.dev",
     name = "Support agent",
     // username = "support-agent", // optional
 });
 
-using var agent = new BillionSendClient((string)signup!["api_key"]!);
-Console.WriteLine(signup["inbox"]?["email_address"]);
+var code = "123456"; // the six digits mailed to human_email
+var account = await anonymous.Agent.VerifyAsync(new { id = (string)pending!["id"]!, code });
+
+using var agent = new BillionSendClient((string)account!["api_key"]!);
+Console.WriteLine(account["inbox"]?["email_address"]);
 ```
 
 ## Requests and answers
@@ -406,20 +409,20 @@ Every method takes a `RequestOptions` (or its subclass for that operation) with 
 | `Contacts` | create, list, get, update, delete, preferences link, `Batch` (create, get, remove), `Topics` (list, update), `Segments` (list, add, remove), `Imports` (create, list, get) |
 | `Audiences.Contacts` | contacts addressed through an audience |
 | `ContactProperties`, `Segments`, `Topics` | create, list, get, update, delete (segment contacts under `Segments.Contacts`) |
-| `Broadcasts` | create, list, get, update, delete, send, duplicate, cancel, recipients, clicked links |
+| `Broadcasts` | create, list, get, update, delete, send, duplicate, cancel, recipients, clicked links, estimate |
 | `BroadcastGroups` | one send from several sending domains: create, list, get, update, remove, send, cancel |
 | `Templates` | create, list, get, update, delete, publish, duplicate, `Versions` (restore), `Ai` (draft, review) |
 | `Webhooks` | create, list, get, update, delete, rotate signing secret, `Events` (list, get, replay, `Attempts` (list)) |
 | `Automations` | create, list, get, update, remove, validate, duplicate, simulate, stop (optionally `cancel_runs`), metrics, `Runs` (list, get, cancel) |
 | `Events` | create, list, get, update, remove, send (custom events that start automations) |
 | `Suppressions` | create (an address or a whole domain), list, get, delete, `Batch` add (`emails`, `domains`) / remove |
-| `Unsubscribes` | create, list |
+| `Unsubscribes` | create, list, resubscribe |
 | `Verifications` | availability, estimate, create, list, get |
 | `Usage`, `Deliverability` | get |
 | `Logs` | list, get |
 | `OauthGrants` | list, revoke |
 | `Inboxes` | create, list, get, update, delete, send, `Agent` (get, update), `Safety` (get, update), `Labels` (list, create, update, delete), `Threads` (search, list, get, update, delete, `Emails` (list, get, reply, forward), `Labels` (add, set, remove)), `Quarantine` (list, release), `Codes` (latest), `Drafts` (create, list, get, update, delete, send, reject), `Events` (stream, stream one inbox) |
-| `Agent` | signup, status, claim email, `Billing` (get, subscribe, pay invoice, cancel) |
+| `Agent` | signup, verify, status, claim email, `Billing` (get, subscribe, pay invoice, cancel) |
 | `Billing` | get, `Plans` (list), `Plan` (change), `Overage` (set), `Addons` (set), `Subscription` (cancel, resume), `Portal` (create), `Invoices` (list, list all) |
 | `Team`, `Notifications`, `Exports` | team: get, update, `Members`, `Invitations`; notification settings: get, `Preferences`, `Addresses`; exports: create, get |
 | `Pods` | create, list (and `ListAllAsync`, filtered by `client_id`), get, update, delete, `Usage` (get) |

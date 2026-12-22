@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0 (2026-12-22)
+
+The OpenAPI snapshot follows the document the API now publishes (267 operations, up from 264).
+
+- **Breaking:** agent sign-up takes two steps. `Agent.SignupAsync` now only mails a six-digit code to `human_email` and answers 202 with `{object: "agent_signup", status: "verification_required", id, email, expires_at}`: no inbox and no `api_key`. The new `Agent.VerifyAsync` takes `id`, `code` and an optional `username`, needs no API key either, and answers 201 with the account, its inbox and its key.
+- New: `Broadcasts.EstimateAsync` (when a draft would finish if sent now, without sending it) and `Unsubscribes.ResubscribeAsync` (mails a recipient who opted out of a domain a link to resubscribe).
+
 ## 0.7.0 (2026-12-01)
 
 The OpenAPI snapshot follows the document the API now publishes (264 operations, down from 266).

@@ -67,8 +67,11 @@ public sealed class ClientTests : MockTest
         await keyless.Agent.SignupAsync(signup);
         using var keyed = Client(o => o.Headers = new Dictionary<string, string> { ["Authorization"] = "Bearer leaked" });
         await keyed.Agent.SignupAsync(signup);
+        var verify = new { id = "6a1f1d38-3c55-4a4e-9a57-0f2b3c4d5e6f", code = "123456" };
+        await keyless.Agent.VerifyAsync(verify);
+        await keyed.Agent.VerifyAsync(verify);
         Assert.All(Mock.Hits, hit => Assert.Null(hit.Header("authorization")));
-        Assert.Equal(2, Mock.Hits.Count);
+        Assert.Equal(4, Mock.Hits.Count);
     }
 
     [Fact]

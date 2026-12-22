@@ -38,15 +38,18 @@ internal static class ReadmeExamples
         // or: new BillionSendClient() with BILLIONSEND_API_KEY set
 
         using var anonymous = new BillionSendClient();
-        var signup = await anonymous.Agent.SignupAsync(new
+        var pending = await anonymous.Agent.SignupAsync(new
         {
             human_email = "owner@acme.dev",
             name = "Support agent",
             // username = "support-agent", // optional
         });
 
-        using var agent = new BillionSendClient((string)signup!["api_key"]!);
-        Console.WriteLine(signup["inbox"]?["email_address"]);
+        var code = "123456"; // the six digits mailed to human_email
+        var account = await anonymous.Agent.VerifyAsync(new { id = (string)pending!["id"]!, code });
+
+        using var agent = new BillionSendClient((string)account!["api_key"]!);
+        Console.WriteLine(account["inbox"]?["email_address"]);
     }
 
     public static async Task Pods(BillionSendClient client)

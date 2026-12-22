@@ -184,14 +184,11 @@ namespace BillionSend.Resources
         /// </summary>
         /// <remarks>
         /// <para>
-        /// BillionSend extension, no API key needed. Creates an account for an agent without a
-        /// person present: a team named after the agent, one inbox on the shared domain (no DNS)
-        /// and an inbox-scoped key for it, so the agent can receive mail at once. The account is
-        /// **unclaimed**: it only receives, and every send answers 403 `team_unclaimed`. A claim
-        /// link goes to `human_email`; the person opens it, signs in and claims the account, which
-        /// becomes theirs on the Free plan (the key keeps working, as an inbox-scoped key under
-        /// their team). An account nobody claims deletes itself 7 days after signup. Limits: 3
-        /// signups per client address per hour, 100 per hour in all, 3 per `human_email` per day.
+        /// BillionSend extension, no API key needed. The first of two steps: it checks
+        /// `human_email` and sends it a six-digit code. No account, inbox or key exists until `POST
+        /// /agent/signup/verify` is given that code, which works for 10 minutes. Limits: 3 signups
+        /// per client address per hour, 100 per hour in all, 3 per `human_email` per day, and 10
+        /// per email domain per day (public providers aside).
         /// </para>
         /// <para>
         /// Takes no API key: none is sent, even when the client has one.
@@ -205,7 +202,7 @@ namespace BillionSend.Resources
         /// own type).</param>
         /// <param name="options">Per-call options, or <see langword="null"/>.</param>
         /// <param name="cancellationToken">Cancels the call and its retries.</param>
-        /// <returns>The parsed JSON answer (<c>AgentSignupResponse</c>).</returns>
+        /// <returns>The parsed JSON answer (<c>AgentSignupPending</c>).</returns>
         /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
         /// the subclass tells which.</exception>
         public Task<JsonNode?> SignupAsync(
@@ -244,6 +241,48 @@ namespace BillionSend.Resources
             CancellationToken cancellationToken = default) =>
             _api.RequestAsync(
                 new ApiCall("GET", "/agent/status", ApiCall.NoPath),
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Finish an agent signup.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// BillionSend extension, no API key needed. Takes the code mailed to `human_email` and
+        /// creates the account: a team named after the agent, one inbox on the shared domain (no
+        /// DNS) and an inbox-scoped key for it. The account is **unclaimed**: it only receives, and
+        /// every send answers 403 `team_unclaimed`. A claim link goes to `human_email`; the person
+        /// opens it, signs in and claims the account, which becomes theirs on the Free plan (the
+        /// key keeps working, as an inbox-scoped key under their team). An account nobody claims
+        /// deletes itself 7 days after signup. A signup takes 5 tries in all; at most 3 unclaimed
+        /// accounts wait on one email domain at once (public providers aside).
+        /// </para>
+        /// <para>
+        /// Takes no API key: none is sent, even when the client has one.
+        /// </para>
+        /// <para>
+        /// <c>POST /agent/signup/verify</c> (<c>agent.verify</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="body">The request body (<c>AgentSignupVerifyRequest</c>): any object that
+        /// serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous object or your
+        /// own type).</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>AgentSignupResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> VerifyAsync(
+            object body,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/agent/signup/verify", ApiCall.NoPath)
+                {
+                    Body = body,
+                    Auth = false,
+                },
                 options,
                 cancellationToken);
     }
@@ -2182,6 +2221,43 @@ namespace BillionSend.Resources
             CancellationToken cancellationToken = default) =>
             _api.RequestAsync(
                 new ApiCall("POST", "/broadcasts/{id}/duplicate", new[] { id }),
+                options,
+                cancellationToken);
+
+        /// <summary>
+        /// Estimate a broadcast's send.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// BillionSend extension. Runs every check sending runs and asks the send planner when this
+        /// draft would finish if sent now (or at `scheduled_at`), and changes nothing: the answer
+        /// is what `POST /broadcasts/{id}/send` would answer, with the same `finishes_at` and
+        /// `warning`, and the same refusals (403 sending paused, 422 too large or invalid).
+        /// `finishes_at` is null when no estimate can be made.
+        /// </para>
+        /// <para>
+        /// <c>POST /broadcasts/{id}/estimate</c> (<c>broadcasts.estimate</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="id"><c>id</c>.</param>
+        /// <param name="body">The request body (<c>SendBroadcastRequest</c>): any object that
+        /// serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous object or your
+        /// own type), or <see langword="null"/> to send none.</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>SendBroadcastResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> EstimateAsync(
+            string id,
+            object? body = null,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/broadcasts/{id}/estimate", new[] { id })
+                {
+                    Body = body,
+                },
                 options,
                 cancellationToken);
 
@@ -9894,6 +9970,41 @@ namespace BillionSend.Resources
             Pagination.IterateAsync(
                 (page, ct) => ListAsync(page, options, ct),
                 query,
+                cancellationToken);
+
+        /// <summary>
+        /// Send a domain resubscribe confirmation email.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Sends a confirmation email from the specified domain when the address has a domain-level
+        /// opt-out on it. The email carries a signed link to the domain's hosted unsubscribe page,
+        /// where only the recipient can press Resubscribe to remove that domain's opt-out row.
+        /// Team-wide opt-outs, hard bounces, complaints and cross-team suppressions are never
+        /// bypassed. At most one confirmation email is sent per address and domain every 24 hours.
+        /// </para>
+        /// <para>
+        /// <c>POST /unsubscribes/resubscribe</c> (<c>unsubscribes.resubscribe</c>)
+        /// </para>
+        /// </remarks>
+        /// <param name="body">The request body (<c>ResubscribeRequest</c>): any object that
+        /// serializes to it (a <see cref="JsonNode"/>, a dictionary, an anonymous object or your
+        /// own type).</param>
+        /// <param name="options">Per-call options, or <see langword="null"/>.</param>
+        /// <param name="cancellationToken">Cancels the call and its retries.</param>
+        /// <returns>The parsed JSON answer (<c>ResubscribeResponse</c>).</returns>
+        /// <exception cref="BillionSendException">The API refused the request, or it got no answer;
+        /// the subclass tells which.</exception>
+        public Task<JsonNode?> ResubscribeAsync(
+            object body,
+            RequestOptions? options = null,
+            CancellationToken cancellationToken = default) =>
+            _api.RequestAsync(
+                new ApiCall("POST", "/unsubscribes/resubscribe", ApiCall.NoPath)
+                {
+                    Body = body,
+                },
+                options,
                 cancellationToken);
     }
 

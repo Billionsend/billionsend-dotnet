@@ -26,7 +26,7 @@ namespace BillionSend
     public partial class BillionSendClient : IDisposable
     {
         /// <summary>The SDK version, sent in the <c>User-Agent</c> header.</summary>
-        public const string SdkVersion = "0.7.0";
+        public const string SdkVersion = "0.8.0";
 
         /// <summary>The API address used when neither the options nor <c>BILLIONSEND_BASE_URL</c> set one.</summary>
         public const string DefaultBaseUrl = "https://api.billionsend.com";
@@ -41,7 +41,7 @@ namespace BillionSend
 
         /// <summary>
         /// A client configured from the environment: <c>BILLIONSEND_API_KEY</c> and, when set,
-        /// <c>BILLIONSEND_BASE_URL</c>. Without a key only <c>Agent.SignupAsync</c> works.
+        /// <c>BILLIONSEND_BASE_URL</c>. Without a key only <c>Agent.SignupAsync</c> and <c>Agent.VerifyAsync</c> work.
         /// </summary>
         public BillionSendClient()
             : this(new BillionSendOptions())
